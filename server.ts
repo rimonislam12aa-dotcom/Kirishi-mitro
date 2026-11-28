@@ -247,6 +247,7 @@ function buildVisitorPayload(store: VisitorStore) {
     avgViewsPerVisitor,
     activeNow: getActiveVisitorCount(),
     lastVisitAt: store.lastVisitAt,
+    wsSupported: true,
   };
 }
 
@@ -1149,15 +1150,15 @@ Output rules:
       const canopyDensity = typeof body.canopyDensity === 'string' ? body.canopyDensity.trim().slice(0, 40) : 'dense';
       const recentScans = Array.isArray(body.recentLocalDiagnoses)
         ? body.recentLocalDiagnoses
-            .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+            .filter((item: unknown): item is string => typeof item === 'string' && item.trim().length > 0)
             .slice(0, 8)
-            .map((s) => s.trim().slice(0, 80))
+            .map((s: string) => s.trim().slice(0, 80))
         : [];
       const fieldSignals = Array.isArray(body.fieldSignals)
         ? body.fieldSignals
-            .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+            .filter((item: unknown): item is string => typeof item === 'string' && item.trim().length > 0)
             .slice(0, 8)
-            .map((s) => s.trim().slice(0, 60))
+            .map((s: string) => s.trim().slice(0, 60))
         : [];
 
       const weatherData =

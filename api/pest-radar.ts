@@ -85,6 +85,17 @@ function isTransientCapacityError(err: unknown): boolean {
   );
 }
 
+function isModelFallbackError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase();
+  return (
+    msg.includes('404') ||
+    msg.includes('not_found') ||
+    msg.includes('not found') ||
+    msg.includes('not supported') ||
+    msg.includes('thinking')
+  );
+}
+
 function formatFriendlyGeminiError(err: unknown, lang: string): string {
   const raw = err instanceof Error ? err.message : String(err ?? '');
   if (raw.includes('GEMINI_API_KEY')) {
@@ -339,9 +350,10 @@ Write a crisp 3-sentence audioSummary warning the farmer about the top regional 
       ],
     };
 
-    const attempts: { model: string; level: ThinkingLevel; timeoutMs: number; delayAfterMs: number }[] = [
-      { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 24000, delayAfterMs: 700 },
-      { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 18000, delayAfterMs: 0 },
+    const attempts: { model: string; level?: ThinkingLevel; timeoutMs: number; delayAfterMs: number }[] = [
+      { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 24000, delayAfterMs: 600 },
+      { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 18000, delayAfterMs: 600 },
+      { model: 'gemini-2.5-flash', timeoutMs: 18000, delayAfterMs: 0 },
     ];
 
     let response;
@@ -356,7 +368,7 @@ Write a crisp 3-sentence audioSummary warning the farmer about the top regional 
             contents: [{ role: 'user', parts: [{ text: promptText }] }],
             config: {
               systemInstruction,
-              thinkingConfig: { thinkingLevel: attempt.level },
+              ...(attempt.level ? { thinkingConfig: { thinkingLevel: attempt.level } } : {}),
               responseMimeType: 'application/json',
               responseSchema: radarSchema,
             },
@@ -370,6 +382,7 @@ Write a crisp 3-sentence audioSummary warning the farmer about the top regional 
         lastErr = err;
         const retryable =
           isTransientCapacityError(err) ||
+          isModelFallbackError(err) ||
           (err instanceof Error && err.message.includes('503_TIMEOUT'));
         if (!retryable || idx === attempts.length - 1) {
           throw err;

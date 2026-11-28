@@ -147,6 +147,7 @@ export default async function handler(req: JsonReq, res: ServerResponse) {
       avgViewsPerVisitor,
       activeNow: 1,
       lastVisitAt: store.lastVisitAt,
+      wsSupported: false,
     })
   );
 }

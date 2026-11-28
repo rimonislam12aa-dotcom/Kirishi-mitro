@@ -87,7 +87,7 @@ define(['./workbox-957bde9c'], (function (workbox) { 'use strict';
     "revision": "49bfbb394f0fe8f80bebcc6a5ef38d8d"
   }, {
     "url": "index.html",
-    "revision": "7b5bfce785391e70a8c3085d850a7909"
+    "revision": "5f107b50bd3f1bb7a857212f9d04aa35"
   }, {
     "url": "icon.svg",
     "revision": "6f5862cda0c04b3401bf6aae096cb7dd"
@@ -122,7 +122,7 @@ define(['./workbox-957bde9c'], (function (workbox) { 'use strict';
     "url": "assets/lucide-icons-DGOLwOtn.js",
     "revision": null
   }, {
-    "url": "assets/index-CNBXxii1.js",
+    "url": "assets/index-O-qLca5E.js",
     "revision": null
   }, {
     "url": "assets/index-B9BPjxry.css",
@@ -143,25 +143,25 @@ define(['./workbox-957bde9c'], (function (workbox) { 'use strict';
     "url": "assets/catalog-data-JT8MA4x3.js",
     "revision": null
   }, {
-    "url": "assets/YieldAndPestIntelligenceSection-DO4g-00f.js",
+    "url": "assets/YieldAndPestIntelligenceSection-DGcpm_Ob.js",
     "revision": null
   }, {
-    "url": "assets/OfflineSyncDrawer-BsoyVBrk.js",
+    "url": "assets/OfflineSyncDrawer-CBGTKXaY.js",
     "revision": null
   }, {
-    "url": "assets/FarmerProfileSection-BF1KGttY.js",
+    "url": "assets/FarmerProfileSection-D3QvjzTN.js",
     "revision": null
   }, {
-    "url": "assets/DiseaseScannerSection-CGSo5l0v.js",
+    "url": "assets/DiseaseScannerSection-DKdCQamW.js",
     "revision": null
   }, {
-    "url": "assets/CropTipsSection-DlS4wRC6.js",
+    "url": "assets/CropTipsSection-ypghyrO0.js",
     "revision": null
   }, {
-    "url": "assets/CropCalendarSection-CDfbOGbD.js",
+    "url": "assets/CropCalendarSection-Bk6ui93f.js",
     "revision": null
   }, {
-    "url": "assets/AgroServiceHubSection-CuPq3lj8.js",
+    "url": "assets/AgroServiceHubSection-CvfOfC8A.js",
     "revision": null
   }, {
     "url": "apple-touch-icon.png",

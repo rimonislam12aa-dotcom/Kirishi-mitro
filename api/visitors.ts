@@ -75,6 +75,7 @@ export default function handler(_req: IncomingMessage, res: ServerResponse) {
       avgViewsPerVisitor,
       activeNow: 1,
       lastVisitAt: store.lastVisitAt,
+      wsSupported: false,
     })
   );
 }

@@ -75,30 +75,54 @@ export default async function handler(req: JsonReq, res: ServerResponse) {
       },
     });
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash-lite-tts',
-      contents: [
-        {
-          role: 'user',
-          parts: [
+    const ttsAttempts = [
+      { model: 'gemini-3.8-flash-lite-tts', useSpeechMetadata: true },
+      { model: 'gemini-2.5-flash-preview-tts', useSpeechMetadata: false },
+    ];
+
+    let response;
+    let lastErr: unknown;
+    for (let idx = 0; idx < ttsAttempts.length; idx += 1) {
+      const attempt = ttsAttempts[idx];
+      try {
+        response = await ai.models.generateContent({
+          model: attempt.model,
+          contents: [
             {
-              text: trimmedText,
-              speechMetadata: {
-                style: styleHint,
-              },
+              role: 'user',
+              parts: [
+                attempt.useSpeechMetadata
+                  ? {
+                      text: trimmedText,
+                      speechMetadata: { style: styleHint },
+                    }
+                  : {
+                      text: `${styleHint}: ${trimmedText}`,
+                    },
+              ],
             },
           ],
-        },
-      ],
-      config: {
-        responseModalities: ['AUDIO'],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: { voiceName: 'Kore' },
+          config: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName: 'Kore' },
+              },
+            },
           },
-        },
-      },
-    });
+        });
+        break;
+      } catch (err) {
+        lastErr = err;
+        if (idx === ttsAttempts.length - 1) {
+          throw err;
+        }
+      }
+    }
+
+    if (!response) {
+      throw lastErr ?? new Error('Speech generation failed.');
+    }
 
     const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
     if (!base64Audio) {

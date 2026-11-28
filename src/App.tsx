@@ -199,10 +199,6 @@ const SafeVercelAnalytics: React.FC = () => {
     }
 
     const host = window.location.hostname.toLowerCase();
-    if (host.endsWith('.vercel.app')) {
-      setVercelInsightsAvailable(true);
-      return;
-    }
     if (
       host === 'localhost' ||
       host === '127.0.0.1' ||
@@ -584,11 +580,13 @@ const KrishiAppContent: React.FC = () => {
         if (visRes.ok) {
           visitRecordedRef.current = true;
           removePendingVisitorHit(eventId);
-          const vData = (await visRes.json()) as VisitorStats;
+          const vData = (await visRes.json()) as VisitorStats & { wsSupported?: boolean };
           setVisitorStats(vData);
           await saveCachedVisitorStats(vData);
-          visitorWsSupportedRef.current = true;
-          window.dispatchEvent(new CustomEvent('krishi-visitors-ready', { detail: { visitorId } }));
+          visitorWsSupportedRef.current = vData.wsSupported === true;
+          if (vData.wsSupported === true) {
+            window.dispatchEvent(new CustomEvent('krishi-visitors-ready', { detail: { visitorId } }));
+          }
         } else {
           if (countThisVisit) {
             enqueuePendingVisitorHit(visitorId, eventId);
