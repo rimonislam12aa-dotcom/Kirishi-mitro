@@ -145,12 +145,16 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          skipWaiting: true,
+          clientsClaim: true,
           cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           navigateFallback: isRelativeBase ? 'index.html' : `${base}index.html`,
           navigateFallbackDenylist: [
             isRelativeBase ? /\/api\// : new RegExp(`^${escapedBase}api/`),
             /^\/_vercel\//,
+            /^\/assets\//,
+            /\/[^/?]+\.[^/]+$/,
           ],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff,woff2}'],
           runtimeCaching: [
@@ -273,8 +277,8 @@ export default defineConfig(() => {
 
           const srcAssets = path.resolve(currentDir, 'src/assets');
           const destAssets = path.resolve(targetOutDir, 'src/assets');
-          if (fs.existsSync(targetOutDir) && fs.existsSync(srcAssets)) {
-            fs.cpSync(srcAssets, destAssets, {recursive: true, force: true});
+          if (outDir === 'docs' && fs.existsSync(targetOutDir) && fs.existsSync(srcAssets)) {
+            fs.cpSync(srcAssets, destAssets, { recursive: true, force: true });
           }
           if (outDir === 'docs' && fs.existsSync(targetOutDir)) {
             fs.writeFileSync(path.resolve(targetOutDir, '.nojekyll'), '');

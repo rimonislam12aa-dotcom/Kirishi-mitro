@@ -19,13 +19,18 @@ export class AppErrorBoundary extends React.Component<
     console.error('Krishi Mitra runtime recovery:', error);
   }
 
-  handleReload = () => {
+  handleReload = async () => {
     try {
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((reg) => reg.unregister()));
+      }
       if ('caches' in window) {
-        caches.keys().then((keys) => keys.forEach((k) => caches.delete(k))).catch(() => {});
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
       }
     } catch {
-      // Ignore cache clear failure
+      // Ignore cache/SW clear failure
     }
     window.location.reload();
   };

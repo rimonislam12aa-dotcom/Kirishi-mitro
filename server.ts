@@ -66,6 +66,17 @@ function isTransientCapacityError(err: unknown): boolean {
   );
 }
 
+function isModelFallbackError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase();
+  return (
+    msg.includes('404') ||
+    msg.includes('not_found') ||
+    msg.includes('not found') ||
+    msg.includes('not supported') ||
+    msg.includes('thinking')
+  );
+}
+
 function formatFriendlyGeminiError(err: unknown, lang: string): string {
   const raw = err instanceof Error ? err.message : String(err ?? '');
   if (raw.includes('GEMINI_API_KEY')) {
@@ -558,7 +569,7 @@ Requirements:
         ],
       };
 
-      const callModel = (model: string, thinkingLevel: ThinkingLevel, timeoutMs: number) =>
+      const callModel = (model: string, thinkingLevel: ThinkingLevel | undefined, timeoutMs: number) =>
         Promise.race([
           ai.models.generateContent({
             model,
@@ -578,7 +589,7 @@ Requirements:
             ],
             config: {
               systemInstruction,
-              thinkingConfig: { thinkingLevel },
+              ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
               responseMimeType: 'application/json',
               responseSchema: diagnosisSchema,
             },
@@ -588,10 +599,10 @@ Requirements:
           ),
         ]);
 
-      const attempts: { model: string; level: ThinkingLevel; timeoutMs: number; delayAfterMs: number }[] = [
-        { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 25000, delayAfterMs: 800 },
-        { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 18000, delayAfterMs: 1000 },
-        { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.LOW, timeoutMs: 18000, delayAfterMs: 0 },
+      const attempts: { model: string; level?: ThinkingLevel; timeoutMs: number; delayAfterMs: number }[] = [
+        { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 20000, delayAfterMs: 500 },
+        { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 500 },
+        { model: 'gemini-2.5-flash', timeoutMs: 14000, delayAfterMs: 0 },
       ];
 
       let response;
@@ -606,6 +617,7 @@ Requirements:
           lastErr = err;
           const retryable =
             isTransientCapacityError(err) ||
+            isModelFallbackError(err) ||
             (err instanceof Error && err.message.includes('503_TIMEOUT'));
           if (!retryable || idx === attempts.length - 1) {
             throw err;
@@ -683,30 +695,59 @@ Requirements:
           : 'Warm, clear, reassuring agricultural advisor speaking calmly to a farmer';
 
       const ai = getGeminiClient('v1beta');
-      const response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash-lite-tts',
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: trimmedText,
-                speechMetadata: {
-                  style: styleHint,
+      const ttsAttempts = [
+        { model: 'gemini-3.8-flash-lite-tts', useSpeechMetadata: true, timeoutMs: 12000 },
+        { model: 'gemini-2.5-flash-preview-tts', useSpeechMetadata: false, timeoutMs: 12000 },
+      ];
+
+      let response;
+      let lastErr: unknown;
+      for (let idx = 0; idx < ttsAttempts.length; idx += 1) {
+        const attempt = ttsAttempts[idx];
+        try {
+          response = await Promise.race([
+            ai.models.generateContent({
+              model: attempt.model,
+              contents: [
+                {
+                  role: 'user',
+                  parts: [
+                    attempt.useSpeechMetadata
+                      ? {
+                          text: trimmedText,
+                          speechMetadata: { style: styleHint },
+                        }
+                      : {
+                          text: `${styleHint}: ${trimmedText}`,
+                        },
+                  ],
+                },
+              ],
+              config: {
+                responseModalities: ['AUDIO'],
+                speechConfig: {
+                  voiceConfig: {
+                    prebuiltVoiceConfig: { voiceName: 'Kore' },
+                  },
                 },
               },
-            ],
-          },
-        ],
-        config: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: { voiceName: 'Kore' },
-            },
-          },
-        },
-      });
+            }),
+            new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error('503_TIMEOUT: TTS request timed out.')), attempt.timeoutMs)
+            ),
+          ]);
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (idx === ttsAttempts.length - 1) {
+            throw err;
+          }
+        }
+      }
+
+      if (!response) {
+        throw lastErr ?? new Error('Speech generation failed.');
+      }
 
       const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
       if (!base64Audio) {
@@ -972,9 +1013,10 @@ Output rules:
         ],
       };
 
-      const attempts: { model: string; level: ThinkingLevel; timeoutMs: number; delayAfterMs: number }[] = [
-        { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 26000, delayAfterMs: 700 },
-        { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 18000, delayAfterMs: 0 },
+      const attempts: { model: string; level?: ThinkingLevel; timeoutMs: number; delayAfterMs: number }[] = [
+        { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 20000, delayAfterMs: 500 },
+        { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 500 },
+        { model: 'gemini-2.5-flash', timeoutMs: 14000, delayAfterMs: 0 },
       ];
 
       let response;
@@ -989,7 +1031,7 @@ Output rules:
               contents: [{ role: 'user', parts }],
               config: {
                 systemInstruction,
-                thinkingConfig: { thinkingLevel: attempt.level },
+                ...(attempt.level ? { thinkingConfig: { thinkingLevel: attempt.level } } : {}),
                 responseMimeType: 'application/json',
                 responseSchema: yieldSchema,
               },
@@ -1003,6 +1045,7 @@ Output rules:
           lastErr = err;
           const retryable =
             isTransientCapacityError(err) ||
+            isModelFallbackError(err) ||
             (err instanceof Error && err.message.includes('503_TIMEOUT'));
           if (!retryable || idx === attempts.length - 1) {
             throw err;
@@ -1271,9 +1314,10 @@ Write a crisp 3-sentence audioSummary warning the farmer about the top regional 
         ],
       };
 
-      const attempts: { model: string; level: ThinkingLevel; timeoutMs: number; delayAfterMs: number }[] = [
-        { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 24000, delayAfterMs: 700 },
-        { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 18000, delayAfterMs: 0 },
+      const attempts: { model: string; level?: ThinkingLevel; timeoutMs: number; delayAfterMs: number }[] = [
+        { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 18000, delayAfterMs: 500 },
+        { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 500 },
+        { model: 'gemini-2.5-flash', timeoutMs: 14000, delayAfterMs: 0 },
       ];
 
       let response;
@@ -1288,7 +1332,7 @@ Write a crisp 3-sentence audioSummary warning the farmer about the top regional 
               contents: [{ role: 'user', parts: [{ text: promptText }] }],
               config: {
                 systemInstruction,
-                thinkingConfig: { thinkingLevel: attempt.level },
+                ...(attempt.level ? { thinkingConfig: { thinkingLevel: attempt.level } } : {}),
                 responseMimeType: 'application/json',
                 responseSchema: radarSchema,
               },
@@ -1302,6 +1346,7 @@ Write a crisp 3-sentence audioSummary warning the farmer about the top regional 
           lastErr = err;
           const retryable =
             isTransientCapacityError(err) ||
+            isModelFallbackError(err) ||
             (err instanceof Error && err.message.includes('503_TIMEOUT'));
           if (!retryable || idx === attempts.length - 1) {
             throw err;

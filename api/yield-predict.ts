@@ -373,9 +373,9 @@ Output rules:
     };
 
     const attempts: { model: string; level?: ThinkingLevel; timeoutMs: number; delayAfterMs: number }[] = [
-      { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 26000, delayAfterMs: 600 },
-      { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 18000, delayAfterMs: 600 },
-      { model: 'gemini-2.5-flash', timeoutMs: 18000, delayAfterMs: 0 },
+      { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 20000, delayAfterMs: 400 },
+      { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 400 },
+      { model: 'gemini-2.5-flash', timeoutMs: 14000, delayAfterMs: 0 },
     ];
 
     let response;

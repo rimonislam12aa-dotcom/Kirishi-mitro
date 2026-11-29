@@ -222,7 +222,7 @@ ${safeStage ? `- Plant growth stage: ${safeStage}` : ''}
 ${safeTags.length > 0 ? `- Farmer observed symptoms: ${safeTags.join(', ')}` : ''}
 ${weatherSummary ? `- Local weather conditions: ${weatherSummary}` : ''}
 
-Include pathogenType ('fungal'|'bacterial'|'viral'|'pest'|'deficiency'|'healthy'|'unclear'), severity, diseaseStage, spreadRisk ('low'|'moderate'|'high'), confidence, rootCause, immediateAction (next 24h), 3-5 symptoms, 3 organicTreatment steps, 2-3 chemicalTreatment generic actives, dosageAndSprayGuide (exact per-liter & 16L tank dosage, spray timing & safety), harvestWaitDays, differentialDiagnosis, 3-4 prevention steps, and 3-sentence audioSummary.`;
+Include concise farmer-ready values (1-2 crisp sentences per descriptive field) for pathogenType ('fungal'|'bacterial'|'viral'|'pest'|'deficiency'|'healthy'|'unclear'), severity, diseaseStage, spreadRisk ('low'|'moderate'|'high'), confidence, rootCause, immediateAction (next 24h), 3-4 symptoms, 2-3 organicTreatment steps, 2-3 chemicalTreatment generic actives, dosageAndSprayGuide (exact per-liter & 16L tank dosage, spray timing & safety), harvestWaitDays, differentialDiagnosis, 2-3 prevention steps, and 2-3 sentence audioSummary.`;
 
     const diagnosisSchema = {
       type: Type.OBJECT,
@@ -269,9 +269,9 @@ Include pathogenType ('fungal'|'bacterial'|'viral'|'pest'|'deficiency'|'healthy'
     };
 
     const attempts: { model: string; level?: ThinkingLevel; timeoutMs: number; delayAfterMs: number }[] = [
-      { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 25000, delayAfterMs: 600 },
-      { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 18000, delayAfterMs: 600 },
-      { model: 'gemini-2.5-flash', timeoutMs: 18000, delayAfterMs: 0 },
+      { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 20000, delayAfterMs: 400 },
+      { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 400 },
+      { model: 'gemini-2.5-flash', timeoutMs: 14000, delayAfterMs: 0 },
     ];
 
     let response;

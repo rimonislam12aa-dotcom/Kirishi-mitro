@@ -2,27 +2,15 @@ import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 
 import {
   AlertTriangle,
   ArrowRight,
-  Bell,
-  BellOff,
   BellRing,
   Calendar,
   Camera,
   CheckCircle2,
   Circle,
-  CloudRain,
-  CloudSun,
-  Database,
-  Droplets,
-  Globe,
-  MapPin,
-  Newspaper,
   Radar,
   ShieldCheck,
   Sprout,
   Volume2,
-  Wifi,
-  WifiOff,
-  Wind,
   X,
 } from 'lucide-react';
 import { AudioPlayerBar } from './components/AudioPlayerBar';
@@ -32,7 +20,6 @@ import { DailyAgriNewsSection } from './components/DailyAgriNewsSection';
 import { Header } from './components/Header';
 import { HomeFeatureRoutesGrid } from './components/HomeFeatureRoutesGrid';
 import { PWAInstallButton } from './components/PWAInstallButton';
-import { VisitorGreetingBanner } from './components/VisitorGreetingBanner';
 import { WeatherAlertSection } from './components/WeatherAlertSection';
 import { getTimeSlotFieldAdvisory } from './catalog/agroAdvisoryData';
 import { CROP_CALENDAR_DATA } from './catalog/cropCalendarData';
@@ -77,7 +64,7 @@ const SectionSkeleton: React.FC = () => (
     </div>
   </div>
 );
-import { LANGUAGE_OPTIONS, TRANSLATIONS } from './catalog/i18n';
+import { TRANSLATIONS } from './catalog/i18n';
 import { DISTRICT_PRESETS } from './catalog/seedData';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { runFullOfflineSync } from './lib/offlineArchitecture';
@@ -185,61 +172,6 @@ function removePendingVisitorHit(eventId: string): void {
     writePendingVisitorHits(next);
   }
 }
-
-const SafeVercelAnalytics: React.FC = () => {
-  const [vercelInsightsAvailable, setVercelInsightsAvailable] = useState(false);
-
-  useEffect(() => {
-    if (
-      typeof window === 'undefined' ||
-      window.location.protocol === 'file:' ||
-      !navigator.onLine
-    ) {
-      return;
-    }
-
-    const host = window.location.hostname.toLowerCase();
-    if (
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host.endsWith('.github.io') ||
-      host.endsWith('.run.app')
-    ) {
-      return;
-    }
-
-    let cancelled = false;
-    fetch('/_vercel/insights/script.js', { method: 'HEAD', cache: 'no-store' })
-      .then((res) => {
-        const contentType = (res.headers.get('content-type') || '').toLowerCase();
-        if (!cancelled && res.ok && !contentType.includes('text/html')) {
-          setVercelInsightsAvailable(true);
-        }
-      })
-      .catch(() => {
-        // Not hosted on Vercel — avoid triggering 404 analytics errors
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  if (!vercelInsightsAvailable) {
-    return null;
-  }
-
-  return (
-    <Analytics
-      beforeSend={(event) => {
-        if (typeof navigator !== 'undefined' && !navigator.onLine) {
-          return null;
-        }
-        return event;
-      }}
-    />
-  );
-};
 
 function getOrUpdateLocalVisitorStats(countVisit: boolean): VisitorStats {
   const todayKey = new Date().toISOString().slice(0, 10);
@@ -1397,67 +1329,12 @@ const KrishiAppContent: React.FC = () => {
         </section>
       )}
 
-      {/* ২. ভাষা পরিবর্তন, ইন্টারনেট অবস্থা, অফলাইন ডাটাবেজ ও অ্যাপ ইন্সটল টুলবার */}
-      <div className="border-b border-zinc-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5 sm:gap-3 px-4 py-3 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-center gap-2">
-            <Globe className="h-4 w-4 text-[#2E7D32] shrink-0" />
-            <span className="text-xs font-semibold text-zinc-600">{t.status.languageLabel}:</span>
-            <div className="flex items-center gap-1 rounded-xl bg-zinc-100 p-1">
-              {LANGUAGE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.code}
-                  type="button"
-                  onClick={() => handleLanguageChange(opt.code)}
-                  className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                    lang === opt.code
-                      ? 'bg-white text-[#255D28] font-semibold shadow-xs'
-                      : 'text-zinc-600 hover:text-zinc-900'
-                  }`}
-                >
-                  {opt.nativeName}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-1.5 text-xs font-medium">
-              {isOnline ? (
-                <>
-                  <Wifi className="h-3.5 w-3.5 text-[#2E7D32]" />
-                  <span className="text-[#255D28]">{t.status.online}</span>
-                </>
-              ) : (
-                <>
-                  <WifiOff className="h-3.5 w-3.5 text-amber-700" />
-                  <span className="text-amber-900">{t.status.offline}</span>
-                </>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              className="inline-flex min-h-[36px] items-center gap-2 rounded-xl border border-zinc-300 bg-[#F8F9F7] px-3 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-100 whitespace-nowrap shrink-0"
-            >
-              <Database className="h-3.5 w-3.5 text-[#2E7D32]" />
-              <span>{t.status.offlineDbButton}</span>
-              {dbStats.pendingSyncCount > 0 && (
-                <span className="font-mono-tabular text-amber-800">({dbStats.pendingSyncCount})</span>
-              )}
-            </button>
-
-            <PWAInstallButton t={t} variant="toolbar" />
-          </div>
+      {/* অফলাইন সতর্কতা বার (কেবল ইন্টারনেট সংযোগ না থাকলে প্রদর্শিত হবে) */}
+      {!isOnline && (
+        <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs font-medium text-amber-900">
+          {t.status.offlineBanner}
         </div>
-
-        {!isOnline && (
-          <div className="border-t border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs font-medium text-amber-900">
-            {t.status.offlineBanner}
-          </div>
-        )}
-      </div>
+      )}
 
       {/* ৩. ফার্মরাইজ স্টাইলের প্যারেন্ট-চাইল্ড রাউটিং: হোম | ফসলের পরামর্শ (+ ৫টি চাইল্ড সাব-পেজ) | প্রোফাইল */}
       <main>
@@ -1566,175 +1443,47 @@ const KrishiAppContent: React.FC = () => {
 
         {activePage === 'home' && !activeSubRoute && (
           <>
-            {/* হোম পেজে ডেডিকেটেড অ্যাপ ইন্সটল ব্যানার */}
+            {/* ১. হোম পেজে ডেডিকেটেড অ্যাপ ইন্সটল ব্যানার (ইন্সটল করা থাকলে স্বয়ংক্রিয়ভাবে লুকায়) */}
             <PWAInstallButton t={t} variant="banner" />
 
-            {/* ভিজিটর স্বাগত বার্তা ও গ্রিটিং */}
-            <VisitorGreetingBanner
+            {/* ২. একক লাইভ আবহাওয়া, ৫ দিনের পূর্বাভাস, জিপিএস ও পুশ নোটিফিকেশন কেন্দ্র */}
+            <WeatherAlertSection
               t={t}
               lang={lang}
-              districtName={weather?.location.districtName}
-              visitorStats={visitorStats}
+              weather={weather}
+              isLoading={isWeatherLoading}
+              pushEnabled={pushEnabled}
+              notificationLogs={notificationLogs}
+              onUpdateLocation={handleUpdateLocation}
+              onTogglePush={handleTogglePush}
+              onSendPushAlert={handleSendPushAlert}
             />
 
-            {/* হোম পেজের দুটি বড় কার্ড: আজকের আবহাওয়া + রানিং টাস্ক ও নোটিফিকেশন কুইক কন্ট্রোল */}
+            {/* ৩. আজকের করণীয় কাজ, স্প্রে নিরাপত্তা ও চলমান ফসল সময়সূচি (পুনরাবৃত্তিহীন কম্প্যাক্ট কার্ড) */}
             <section
+              id="today-tasks"
               aria-label={t.home.todayAtGlance}
-              className="border-b border-zinc-200 bg-[#F4F5F2] py-6 sm:py-8"
+              className="scroll-mt-20 border-b border-zinc-200 bg-[#F4F5F2] py-7 sm:py-9"
             >
-              <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-6">
+              <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch">
-                  {/* বড় কার্ড ১: লাইভ আবহাওয়া ও স্প্রে পূর্বাভাস */}
-                  <div className="lg:col-span-7 flex flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xs">
-                    <div>
-                      <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-[#2E7D32] to-[#4D6A1F] px-5 py-4 text-white sm:px-6">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 text-xs font-medium text-lime-100">
-                            <MapPin className="h-3.5 w-3.5 shrink-0" />
-                            <span>
-                              {weather?.location.districtName ?? DISTRICT_PRESETS[0].name[lang]}
-                              {weather?.location.regionName ? ` · ${weather.location.regionName}` : ''}
-                            </span>
-                          </div>
-                          <div className="mt-1 flex items-baseline gap-3">
-                            <span className="font-mono-tabular text-4xl font-bold tracking-tight sm:text-5xl">
-                              {weather ? `${weather.temperature}°C` : '—'}
-                            </span>
-                            <span className="text-sm font-semibold text-lime-50">
-                              {weather
-                                ? describeWeatherCode(weather.weatherCode, lang)
-                                : t.weather.detectingGps}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={handleHeroBriefingAudio}
-                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-white/15 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/25 whitespace-nowrap"
-                          >
-                            <Volume2 className="h-4 w-4 shrink-0" />
-                            <span>{t.weather.listenWeather}</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="p-5 sm:p-6 space-y-4">
-                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                          <div className="rounded-xl border border-zinc-200 bg-[#F8F9F7] p-3">
-                            <div className="flex items-center gap-1.5 text-xs text-zinc-600">
-                              <Droplets className="h-3.5 w-3.5 text-[#2E7D32]" />
-                              <span>{t.weather.humidity}</span>
-                            </div>
-                            <p className="mt-1 font-mono-tabular text-lg font-bold text-zinc-900">
-                              {weather ? `${weather.humidity}%` : '—'}
-                            </p>
-                          </div>
-
-                          <div className="rounded-xl border border-zinc-200 bg-[#F8F9F7] p-3">
-                            <div className="flex items-center gap-1.5 text-xs text-zinc-600">
-                              <CloudRain className="h-3.5 w-3.5 text-[#2E7D32]" />
-                              <span>{t.home.rainChanceLabel}</span>
-                            </div>
-                            <p className="mt-1 font-mono-tabular text-lg font-bold text-zinc-900">
-                              {weather?.forecast[0] ? `${weather.forecast[0].rainProb}%` : '0%'}
-                            </p>
-                          </div>
-
-                          <div className="rounded-xl border border-zinc-200 bg-[#F8F9F7] p-3">
-                            <div className="flex items-center gap-1.5 text-xs text-zinc-600">
-                              <Wind className="h-3.5 w-3.5 text-[#4D6A1F]" />
-                              <span>{t.weather.wind}</span>
-                            </div>
-                            <p className="mt-1 font-mono-tabular text-lg font-bold text-zinc-900">
-                              {weather ? `${weather.windSpeed} km/h` : '—'}
-                            </p>
-                          </div>
-
-                          <div className="rounded-xl border border-zinc-200 bg-[#F8F9F7] p-3">
-                            <div className="flex items-center gap-1.5 text-xs text-zinc-600">
-                              <CloudSun className="h-3.5 w-3.5 text-[#4D6A1F]" />
-                              <span>{t.home.airQualityLabel}</span>
-                            </div>
-                            <p className="mt-1 font-mono-tabular text-lg font-bold text-zinc-900">
-                              {weather?.aqi ?? '—'}
-                            </p>
-                          </div>
-                        </div>
-
-                        {weather && weather.forecast.length > 0 && (
-                          <div className="grid grid-cols-3 gap-2.5">
-                            {weather.forecast.slice(0, 3).map((day) => (
-                              <div
-                                key={day.date}
-                                className="rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-xs"
-                              >
-                                <p className="font-semibold text-zinc-700">
-                                  {new Date(day.date).toLocaleDateString(
-                                    lang === 'bn' ? 'bn-BD' : lang === 'hi' ? 'hi-IN' : 'en-GB',
-                                    { weekday: 'short', day: 'numeric' }
-                                  )}
-                                </p>
-                                <p className="mt-1 font-mono-tabular text-sm font-bold text-zinc-900">
-                                  {Math.round(day.tempMin)}°–{Math.round(day.tempMax)}°
-                                </p>
-                                <p className="mt-0.5 font-mono-tabular text-[11px] text-[#2E7D32] font-medium">
-                                  {day.rainProb}% {t.weather.rain}
-                                </p>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        <div className="flex items-start gap-2.5 rounded-xl border border-[#2E7D32]/20 bg-[#EEF4EA] p-3.5 text-xs">
-                          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#2E7D32]" />
-                          <div>
-                            <p className="font-bold text-[#1F4E23]">
-                              {currentTimeAdvisory.spraySafety.headline[lang]}
-                            </p>
-                            <p className="mt-0.5 leading-relaxed text-zinc-700">
-                              {currentTimeAdvisory.spraySafety.reason[lang]}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-3 border-t border-zinc-200 bg-[#F8F9F7] px-5 py-3.5 sm:px-6">
-                      <span className="text-xs font-medium text-zinc-600">
-                        {weather?.alerts.length
-                          ? `${weather.alerts[0].title[lang]}`
-                          : t.weather.noAlerts}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => scrollToElementOnPage('home', 'weather')}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#2E7D32] px-4 py-2 text-xs font-semibold text-white hover:bg-[#256628] whitespace-nowrap shrink-0"
-                      >
-                        <span>{t.nav.weather}</span>
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* বড় কার্ড ২: রানিং টাস্ক, নোটিফিকেশন ও ইন্সটল কুইক অ্যাকশন */}
-                  <div className="lg:col-span-5 flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-5 sm:p-6 shadow-xs">
+                  {/* বাম কলাম: দিনের সময় অনুযায়ী করণীয় কাজ ও স্প্রে সতর্কতা */}
+                  <div className="lg:col-span-7 flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-5 sm:p-6 shadow-xs">
                     <div className="space-y-4">
                       <div className="flex items-start justify-between gap-3 border-b border-zinc-100 pb-3.5">
                         <div>
                           <p className="text-xs font-bold uppercase tracking-wide text-[#4D6A1F]">
                             {currentTimeAdvisory.timeRangeLabel[lang]}
                           </p>
-                          <h2 className="mt-0.5 text-lg font-bold text-zinc-900">
+                          <h2 className="mt-0.5 text-lg sm:text-xl font-bold text-zinc-900">
                             {lang === 'bn'
-                              ? 'আজকের রানিং টাস্ক ও জরুরি সতর্কতা'
+                              ? 'আজকের করণীয় কাজ ও স্প্রে নির্দেশিকা'
                               : lang === 'hi'
-                              ? 'आज के चालू कार्य और अलर्ट'
-                              : 'Today’s Running Tasks & Alerts'}
+                              ? 'आज के ज़रूरी कार्य और स्प्रे सलाह'
+                              : 'Today’s Field Tasks & Spray Guide'}
                           </h2>
                         </div>
-                        <span className="font-mono-tabular text-xs font-bold text-[#2E7D32]">
+                        <span className="font-mono-tabular text-xs font-bold text-[#2E7D32] shrink-0">
                           {Object.values(completedDailyTasks).filter(Boolean).length}/
                           {currentTimeAdvisory.tasks[lang].length}
                         </span>
@@ -1764,99 +1513,81 @@ const KrishiAppContent: React.FC = () => {
                           );
                         })}
                       </div>
+                    </div>
 
-                      {/* তাৎক্ষণিক আবহাওয়া নোটিফিকেশন কন্ট্রোল */}
-                      <div className="flex items-center justify-between gap-2.5 rounded-xl border border-zinc-200 bg-[#F8F9F7] p-3">
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-zinc-900">
+                    <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[#2E7D32]/20 bg-[#EEF4EA] p-3.5 text-xs">
+                      <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#2E7D32]" />
+                      <div>
+                        <p className="font-bold text-[#1F4E23]">
+                          {currentTimeAdvisory.spraySafety.headline[lang]}
+                        </p>
+                        <p className="mt-0.5 leading-relaxed text-zinc-700">
+                          {currentTimeAdvisory.spraySafety.reason[lang]}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* ডান কলাম: চলমান ফসল সময়সূচি সারসংক্ষেপ */}
+                  <div className="lg:col-span-5 flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-5 sm:p-6 shadow-xs">
+                    <div className="space-y-4">
+                      <div className="flex items-start justify-between gap-2 border-b border-zinc-100 pb-3.5">
+                        <div>
+                          <p className="text-xs font-bold uppercase tracking-wide text-[#4D6A1F]">
                             {lang === 'bn'
-                              ? 'তাৎক্ষণিক আবহাওয়া ও দুর্যোগ নোটিফিকেশন'
+                              ? 'আপনার খামারের ফসল'
                               : lang === 'hi'
-                              ? 'लाइव मौसम अलर्ट नोटिफिकेशन'
-                              : 'Weather Push Notifications'}
+                              ? 'आपकी सक्रिय फसल'
+                              : 'Your Active Crop'}
                           </p>
-                          <p className="mt-0.5 text-[11px] text-zinc-600 truncate">
-                            {pushEnabled ? t.weather.pushInAppActive : t.weather.enablePush}
-                          </p>
+                          <h2 className="mt-0.5 text-lg sm:text-xl font-bold text-zinc-900">
+                            {activeCropItem.cropName[lang]}
+                          </h2>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleTogglePush(!pushEnabled)}
-                          className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 ${
-                            pushEnabled
-                              ? 'bg-[#2E7D32] text-white hover:bg-[#256628]'
-                              : 'border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-100'
-                          }`}
-                        >
-                          {pushEnabled ? (
-                            <Bell className="h-3.5 w-3.5" />
-                          ) : (
-                            <BellOff className="h-3.5 w-3.5" />
-                          )}
-                          <span>{pushEnabled ? t.weather.disablePush : t.weather.enablePush}</span>
-                        </button>
+                        <span className="font-mono-tabular text-xs font-bold text-[#2E7D32] shrink-0">
+                          {Math.max(0, activeCropElapsedDays)} / {activeCropItem.durationDaysMax}d
+                        </span>
                       </div>
 
-                      {/* চলমান ফসল সময়সূচি সারসংক্ষেপ */}
-                      <div className="rounded-xl border border-[#4D6A1F]/25 bg-[#F8F9F7] p-3.5">
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="font-bold text-[#4D6A1F]">
-                            {lang === 'bn'
-                              ? 'চলমান ফসল সময়সূচি'
-                              : lang === 'hi'
-                              ? 'सक्रिय फसल शेड्यूल'
-                              : 'Active Crop Schedule'}
-                          </span>
-                          <span className="font-mono-tabular font-semibold text-zinc-700">
-                            {Math.max(0, activeCropElapsedDays)} / {activeCropItem.durationDaysMax}d
-                          </span>
-                        </div>
-
-                        <p className="mt-1 text-sm font-bold text-zinc-900">
-                          {activeCropItem.cropName[lang]} ·{' '}
-                          <span className="font-medium text-zinc-600">
-                            {nextActiveMilestone.title[lang]}
-                          </span>
+                      <div className="rounded-xl border border-[#4D6A1F]/25 bg-[#F8F9F7] p-4 space-y-2.5">
+                        <p className="text-xs font-semibold text-zinc-500">
+                          {lang === 'bn'
+                            ? 'পরবর্তী ধাপ ও করণীয়'
+                            : lang === 'hi'
+                            ? 'अगला चरण और देखभाल'
+                            : 'Next Stage Milestone'}
                         </p>
-
-                        <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-zinc-200">
-                          <div
-                            className="h-full rounded-full bg-[#4D6A1F]"
-                            style={{ width: `${activeCropProgressPct}%` }}
-                          />
+                        <p className="text-sm font-bold text-zinc-900">
+                          {nextActiveMilestone.title[lang]}
+                        </p>
+                        <p className="text-xs leading-relaxed text-zinc-600">
+                          {nextActiveMilestone.action[lang]}
+                        </p>
+                        <div className="pt-1">
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-200">
+                            <div
+                              className="h-full rounded-full bg-[#4D6A1F]"
+                              style={{ width: `${activeCropProgressPct}%` }}
+                            />
+                          </div>
                         </div>
                       </div>
                     </div>
 
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3.5">
-                      <button
-                        type="button"
-                        onClick={() => scrollToElementOnPage('home', 'agri-news')}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 text-xs font-semibold text-[#2E7D32] hover:underline"
-                      >
-                        <Newspaper className="h-3.5 w-3.5" />
-                        <span>
-                          {lang === 'bn'
-                            ? 'আজকের কৃষি খবর দেখুন'
-                            : lang === 'hi'
-                            ? 'आज की कृषि खबरें'
-                            : 'Today’s Agri News'}
-                        </span>
-                      </button>
-
+                    <div className="mt-4 border-t border-zinc-100 pt-3.5">
                       <button
                         type="button"
                         onClick={() => handleOpenCropDedicatedPage(activeCropItem.id)}
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#4D6A1F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3E5618] whitespace-nowrap"
+                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#4D6A1F] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#3E5618] whitespace-nowrap"
                       >
                         <span>
                           {lang === 'bn'
-                            ? 'ফসলের পরামর্শ পেজে যান'
+                            ? 'বিস্তারিত ফসল সময়সূচি ও পরামর্শ দেখুন'
                             : lang === 'hi'
-                            ? 'फसल सलाह पेज खोलें'
-                            : 'Open Crop Advice'}
+                            ? 'पूरा फसल शेड्यूल और सलाह देखें'
+                            : 'Open Full Crop Schedule & Advice'}
                         </span>
-                        <ArrowRight className="h-3.5 w-3.5" />
+                        <ArrowRight className="h-4 w-4 shrink-0" />
                       </button>
                     </div>
                   </div>
@@ -1864,7 +1595,7 @@ const KrishiAppContent: React.FC = () => {
               </div>
             </section>
 
-            {/* হোম স্ক্রিনের ৫টি আলাদা রাউট কার্ড: চাষ টিপস, ফসলের টিপস, রোগ স্ক্যান, ফলন বালাই রাডার ও মাঠ সহায়ক */}
+            {/* ৪. হোম স্ক্রিনের ৫টি মূল কৃষি সেবা কার্ড: চাষ টিপস, ফসলের টিপস, রোগ স্ক্যান, ফলন বালাই রাডার ও মাঠ সহায়ক */}
             <HomeFeatureRoutesGrid
               lang={lang}
               tipsCount={tips.length}
@@ -1880,7 +1611,7 @@ const KrishiAppContent: React.FC = () => {
               onOpenSubRoute={(routeId) => handleOpenSubRoute(routeId, 'home')}
             />
 
-            {/* প্রতিদিনের কৃষি খবর ও আপডেট (নতুন খবর প্রকাশ ও রিফ্রেশ সুবিধা সহ) */}
+            {/* ৫. প্রতিদিনের কৃষি খবর ও আপডেট */}
             <DailyAgriNewsSection
               lang={lang}
               isOnline={isOnline}
@@ -1889,19 +1620,6 @@ const KrishiAppContent: React.FC = () => {
               isRefreshing={isAutoRefreshing}
               onRefreshNews={runScheduledAutoSync}
               onOpenCropFeature={(sectionId) => scrollToElementOnPage('crops', sectionId)}
-            />
-
-            {/* জিপিএস অবস্থান ও আবহাওয়া সতর্কতা ও নোটিফিকেশন লগ */}
-            <WeatherAlertSection
-              t={t}
-              lang={lang}
-              weather={weather}
-              isLoading={isWeatherLoading}
-              pushEnabled={pushEnabled}
-              notificationLogs={notificationLogs}
-              onUpdateLocation={handleUpdateLocation}
-              onTogglePush={handleTogglePush}
-              onSendPushAlert={handleSendPushAlert}
             />
           </>
         )}
@@ -2087,12 +1805,12 @@ const KrishiAppContent: React.FC = () => {
         </div>
       </main>
 
-      {/* ৪. ফুটার */}
-      <footer className="border-t border-zinc-200 bg-white py-8 text-center text-xs sm:text-sm text-zinc-600">
+      {/* ৪. পরিচ্ছন্ন ফুটার */}
+      <footer className="border-t border-zinc-200 bg-white py-7 text-center text-xs sm:text-sm text-zinc-600">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <p className="font-semibold text-zinc-900">{t.brandName}</p>
           <p className="mt-1">{t.heroEyebrow}</p>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs sm:text-sm font-medium text-zinc-600">
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-zinc-600">
             <a
               href={getRouteHref('home', null)}
               onClick={(e) => {
@@ -2103,19 +1821,16 @@ const KrishiAppContent: React.FC = () => {
             >
               {t.nav.home}
             </a>
-            {CROP_SUB_ROUTE_CATALOG.map((routeItem) => (
-              <a
-                key={routeItem.id}
-                href={getRouteHref('crops', routeItem.id)}
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleOpenSubRoute(routeItem.id);
-                }}
-                className="hover:text-[#2E7D32] hover:underline underline-offset-4"
-              >
-                {routeItem.title[lang]}
-              </a>
-            ))}
+            <a
+              href={getRouteHref('crops', null)}
+              onClick={(e) => {
+                e.preventDefault();
+                handleSelectPage('crops');
+              }}
+              className="hover:text-[#2E7D32] hover:underline underline-offset-4"
+            >
+              {lang === 'bn' ? 'ফসলের পরামর্শ' : lang === 'hi' ? 'फसल सलाह' : 'Crop Advisory'}
+            </a>
             <a
               href={getRouteHref('profile', null)}
               onClick={(e) => {
@@ -2162,7 +1877,6 @@ export default function App() {
   return (
     <AudioPlayerProvider>
       <KrishiAppContent />
-      <SafeVercelAnalytics />
     </AudioPlayerProvider>
   );
 }

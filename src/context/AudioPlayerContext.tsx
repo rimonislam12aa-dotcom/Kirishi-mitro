@@ -187,6 +187,7 @@ export const AudioPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
           const res = await fetch('/api/tts', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            signal: AbortSignal.timeout(15000),
             body: JSON.stringify({ text: track.text, language: track.language }),
           });
           if (res.ok) {

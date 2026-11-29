@@ -135,7 +135,7 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
     }
   };
 
-  const resizeImageSrc = (src: string, maxSide = 1024, quality = 0.82): Promise<string> => {
+  const resizeImageSrc = (src: string, maxSide = 800, quality = 0.76): Promise<string> => {
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => {
@@ -171,14 +171,14 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
       return;
     }
     const canvas = document.createElement('canvas');
-    const maxSide = 1024;
+    const maxSide = 800;
     const ratio = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
     canvas.width = Math.max(240, Math.round(video.videoWidth * ratio));
     canvas.height = Math.max(180, Math.round(video.videoHeight * ratio));
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.76);
     setPreviewDataUrl(dataUrl);
     setPreviewMimeType('image/jpeg');
     setCameraError(null);
@@ -198,7 +198,7 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
     const reader = new FileReader();
     reader.onload = async () => {
       try {
-        const compactUrl = await resizeImageSrc(String(reader.result), 1024, 0.82);
+        const compactUrl = await resizeImageSrc(String(reader.result), 800, 0.76);
         setPreviewDataUrl(compactUrl);
         setPreviewMimeType('image/jpeg');
         stopCamera();
@@ -221,7 +221,7 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
     setCameraError(null);
     stopCamera();
     try {
-      const compactUrl = await resizeImageSrc(SAMPLE_LEAF_IMAGE, 1024, 0.82);
+      const compactUrl = await resizeImageSrc(SAMPLE_LEAF_IMAGE, 800, 0.76);
       setPreviewDataUrl(compactUrl);
       setPreviewMimeType('image/jpeg');
       setCropHint(lang === 'bn' ? 'ধান' : lang === 'hi' ? 'धान' : 'Rice');
@@ -368,7 +368,9 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
           res.status === 404 ||
           res.status === 405 ||
           res.status === 429 ||
+          res.status === 502 ||
           res.status === 503 ||
+          res.status === 504 ||
           !contentType.includes('application/json');
 
         if (isStaticHostOrQuota) {

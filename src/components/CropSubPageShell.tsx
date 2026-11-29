@@ -109,9 +109,7 @@ export const CropSubPageShell: React.FC<CropSubPageShellProps> = ({
               </nav>
             </div>
 
-            <div className="flex items-center gap-2 text-xs text-zinc-600 font-mono-tabular">
-              <span>{currentMeta.path}</span>
-              <span aria-hidden="true">·</span>
+            <div className="flex items-center text-xs text-zinc-600 font-mono-tabular">
               <span className="font-semibold text-[#2E7D32]">{contextMetric}</span>
             </div>
           </div>

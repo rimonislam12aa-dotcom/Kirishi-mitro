@@ -47,23 +47,23 @@ export const HomeFeatureRoutesGrid: React.FC<HomeFeatureRoutesGridProps> = ({
   const sectionHeader =
     lang === 'bn'
       ? {
-          eyebrow: 'দ্রুত কৃষি নেভিগেশন',
+          eyebrow: 'দ্রুত কৃষি সেবা',
           title: 'মূল কৃষি সেবাসমূহ',
           subtitle:
-            'যেকোনো কার্ডে ট্যাপ করলে প্যারেন্ট-চাইল্ড রাউটের মাধ্যমে সেই সেবার সম্পূর্ণ বিস্তারিত সাব-পেজ খুলবে।',
+            'যেকোনো কার্ডে ট্যাপ করে প্রয়োজনীয় কৃষি পরামর্শ, সময়সূচি বা রোগ পরীক্ষা শুরু করুন।',
         }
       : lang === 'hi'
       ? {
-          eyebrow: 'त्वरित कृषि नेविगेशन',
+          eyebrow: 'त्वरित कृषि सेवाएं',
           title: 'मुख्य कृषि सेवाएं',
           subtitle:
-            'किसी भी कार्ड पर टैप करें और समर्पित सब-पेज में लाइव डेटा व टूल्स खोलें।',
+            'किसी भी कार्ड पर टैप करके आवश्यक फसल सलाह, शेड्यूल या रोग जांच खोलें।',
         }
       : {
-          eyebrow: 'Quick Farm Navigation',
+          eyebrow: 'Quick Farm Services',
           title: 'Core Farming Services',
           subtitle:
-            'Select any card to open its dedicated parent-child detail route with full live tools.',
+            'Tap any card to open detailed crop tips, schedules, disease scanning, or field advice.',
         };
 
   const cards: {
@@ -177,15 +177,12 @@ export const HomeFeatureRoutesGrid: React.FC<HomeFeatureRoutesGridProps> = ({
                 className={`${card.colSpanClass} group flex flex-col justify-between rounded-2xl border border-zinc-200 bg-[#F8F9F7] p-5 transition-all duration-150 hover:border-[#2E7D32] hover:bg-white hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2E7D32]`}
               >
                 <div>
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center justify-between gap-3">
                     <div
                       className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${card.accentBg} ${card.accentText} transition-colors group-hover:bg-[#2E7D32] group-hover:text-white`}
                     >
                       {card.icon}
                     </div>
-                    <span className="font-mono-tabular text-[11px] font-medium text-zinc-500">
-                      {meta.path}
-                    </span>
                   </div>
 
                   <h3 className="mt-4 text-lg font-bold text-zinc-900 group-hover:text-[#255D28]">

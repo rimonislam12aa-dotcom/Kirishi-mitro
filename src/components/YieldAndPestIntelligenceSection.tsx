@@ -720,6 +720,7 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
       const res = await fetch('/api/yield-predict', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(45000),
         body: JSON.stringify({
           stages: stagesPayload,
           language: lang,
@@ -823,6 +824,7 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
       const res = await fetch('/api/pest-radar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(45000),
         body: JSON.stringify({
           action: 'predict',
           language: lang,
@@ -900,6 +902,7 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
       const res = await fetch('/api/pest-radar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(15000),
         body: JSON.stringify({
           action: 'report',
           language: lang,
@@ -910,8 +913,9 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
           note: reportNote.trim(),
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
+      const contentType = res.headers.get('content-type') || '';
+      const data = contentType.includes('application/json') ? await res.json() : null;
+      if (!res.ok || !data) {
         throw new Error(data?.error || `HTTP ${res.status}`);
       }
       if (Array.isArray(data.reports)) {

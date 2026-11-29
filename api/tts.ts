@@ -76,8 +76,8 @@ export default async function handler(req: JsonReq, res: ServerResponse) {
     });
 
     const ttsAttempts = [
-      { model: 'gemini-3.8-flash-lite-tts', useSpeechMetadata: true },
-      { model: 'gemini-2.5-flash-preview-tts', useSpeechMetadata: false },
+      { model: 'gemini-3.8-flash-lite-tts', useSpeechMetadata: true, timeoutMs: 12000 },
+      { model: 'gemini-2.5-flash-preview-tts', useSpeechMetadata: false, timeoutMs: 12000 },
     ];
 
     let response;
@@ -85,32 +85,37 @@ export default async function handler(req: JsonReq, res: ServerResponse) {
     for (let idx = 0; idx < ttsAttempts.length; idx += 1) {
       const attempt = ttsAttempts[idx];
       try {
-        response = await ai.models.generateContent({
-          model: attempt.model,
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                attempt.useSpeechMetadata
-                  ? {
-                      text: trimmedText,
-                      speechMetadata: { style: styleHint },
-                    }
-                  : {
-                      text: `${styleHint}: ${trimmedText}`,
-                    },
-              ],
-            },
-          ],
-          config: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: { voiceName: 'Kore' },
+        response = await Promise.race([
+          ai.models.generateContent({
+            model: attempt.model,
+            contents: [
+              {
+                role: 'user',
+                parts: [
+                  attempt.useSpeechMetadata
+                    ? {
+                        text: trimmedText,
+                        speechMetadata: { style: styleHint },
+                      }
+                    : {
+                        text: `${styleHint}: ${trimmedText}`,
+                      },
+                ],
+              },
+            ],
+            config: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: 'Kore' },
+                },
               },
             },
-          },
-        });
+          }),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('503_TIMEOUT: TTS request timed out.')), attempt.timeoutMs)
+          ),
+        ]);
         break;
       } catch (err) {
         lastErr = err;
