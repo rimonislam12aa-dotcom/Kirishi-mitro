@@ -22,8 +22,10 @@ import {
   Volume2,
 } from 'lucide-react';
 import { useAudioPlayer } from '../context/AudioPlayerContext';
+import { useAuth } from '../context/AuthContext';
 import { Translations } from '../catalog/i18n';
 import { matchOfflineAgronomyDiagnosis } from '../catalog/offlineDiseaseMatcher';
+import { deleteDiagnosisFromCloud, syncDiagnosisToCloud } from '../lib/cloudSync';
 import { processPendingScanItem } from '../lib/offlineArchitecture';
 import { deleteDiagnosis, deletePendingScan, saveDiagnosis, savePendingScan } from '../lib/offlineDb';
 import {
@@ -61,6 +63,7 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
   onPendingScansChange,
 }) => {
   const { playTrack } = useAudioPlayer();
+  const { user } = useAuth();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -281,7 +284,10 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
       }
       if (res.diagnosis) {
         setActiveResult(res.diagnosis);
-        setPreviewDataUrl(res.diagnosis.imageDataUrl);
+        setPreviewDataUrl(res.diagnosis.imageDataUrl || null);
+        if (user && user.emailVerified) {
+          syncDiagnosisToCloud(user, res.diagnosis).catch(() => {});
+        }
       } else if (res.error) {
         setScanError(res.error);
       }
@@ -300,6 +306,9 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
     onDiagnosesChange(next);
     if (activeResult?.id === id) {
       setActiveResult(null);
+    }
+    if (user && isOnline) {
+      deleteDiagnosisFromCloud(user, id).catch(() => {});
     }
   };
 
@@ -386,6 +395,9 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
           const updated = await saveDiagnosis(localRecord);
           onDiagnosesChange(updated);
           setActiveResult(localRecord);
+          if (user && user.emailVerified) {
+            syncDiagnosisToCloud(user, localRecord).catch(() => {});
+          }
           setQueueNotice(
             lang === 'bn'
               ? 'ফসলের নাম ও নির্বাচিত লক্ষণ অনুযায়ী স্থানীয় BARI/BRRI কৃষি গাইড থেকে পূর্ণাঙ্গ পরামর্শ তৈরি করা হয়েছে (অফলাইন ও GitHub Pages-এ ১০০% কার্যকর)।'
@@ -428,6 +440,9 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
       const updated = await saveDiagnosis(record);
       onDiagnosesChange(updated);
       setActiveResult(record);
+      if (user && user.emailVerified) {
+        syncDiagnosisToCloud(user, record).catch(() => {});
+      }
     } catch (err: unknown) {
       if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
         setScanError(
@@ -1013,18 +1028,27 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
                           type="button"
                           onClick={() => {
                             setActiveResult(item);
-                            setPreviewDataUrl(item.imageDataUrl);
+                            setPreviewDataUrl(item.imageDataUrl || null);
                           }}
                           className="flex min-w-0 flex-1 items-start sm:items-center gap-3 text-left hover:opacity-85"
                         >
-                          <img
-                            src={item.imageDataUrl}
-                            alt={item.diseaseName}
-                            loading="lazy"
-                            decoding="async"
-                            referrerPolicy="no-referrer"
-                            className="h-12 w-12 shrink-0 rounded-lg border border-stone-200 object-cover"
-                          />
+                          {item.imageDataUrl ? (
+                            <img
+                              src={item.imageDataUrl}
+                              alt={item.diseaseName}
+                              loading="lazy"
+                              decoding="async"
+                              referrerPolicy="no-referrer"
+                              className="h-12 w-12 shrink-0 rounded-lg border border-stone-200 object-cover"
+                            />
+                          ) : (
+                            <div
+                              aria-hidden="true"
+                              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-[#2E7D32]"
+                            >
+                              <Leaf className="h-5 w-5" />
+                            </div>
+                          )}
                           <div className="min-w-0 flex-1">
                             <div className="text-sm font-semibold text-stone-900 leading-snug">
                               {item.diseaseName}

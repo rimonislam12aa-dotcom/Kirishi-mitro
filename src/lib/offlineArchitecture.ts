@@ -305,7 +305,8 @@ export async function importOfflineBackupJson(rawText: string): Promise<{
               typeof (d as DiseaseDiagnosis).diseaseName === 'string' &&
               typeof (d as DiseaseDiagnosis).cropName === 'string' &&
               typeof (d as DiseaseDiagnosis).imageDataUrl === 'string' &&
-              (d as DiseaseDiagnosis).imageDataUrl.startsWith('data:image/')
+              ((d as DiseaseDiagnosis).imageDataUrl === '' ||
+                (d as DiseaseDiagnosis).imageDataUrl.startsWith('data:image/'))
           )
       )
       .slice(0, 60);

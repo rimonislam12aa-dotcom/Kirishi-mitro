@@ -5,3 +5,8 @@ krishi-mitra-github-ready.zip
 .aistudio
 README.md
 LICENSE
+firestore.rules
+firestore.rules.test.ts
+security_spec.md
+firebase-blueprint.json
+eslint.config.mjs

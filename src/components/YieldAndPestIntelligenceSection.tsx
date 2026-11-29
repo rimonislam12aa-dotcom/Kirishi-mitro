@@ -19,10 +19,19 @@ import {
 } from 'lucide-react';
 import { DISTRICT_PRESETS } from '../catalog/seedData';
 import { useAudioPlayer } from '../context/AudioPlayerContext';
+import { useAuth } from '../context/AuthContext';
+import {
+  createCloudPestSighting,
+  deleteYieldFromCloud,
+  subscribeToCloudPestSightings,
+  subscribeToUserYields,
+  syncYieldToCloud,
+} from '../lib/cloudSync';
 import {
   deleteYieldPrediction,
   getCachedPestRadar,
   getYieldPredictions,
+  mergeCloudYieldPredictions,
   saveCachedPestRadar,
   saveYieldPrediction,
 } from '../lib/offlineDb';
@@ -560,6 +569,7 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
 }) => {
   const c = COPY[lang];
   const { playTrack } = useAudioPlayer();
+  const { user, isAuthReady } = useAuth();
 
   const [activeTab, setActiveTab] = useState<'yield' | 'radar'>('yield');
 
@@ -648,6 +658,56 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
   useEffect(() => {
     loadCommunityReports();
   }, [loadCommunityReports]);
+
+  useEffect(() => {
+    if (!isAuthReady || !user || !user.emailVerified || !isOnline) return;
+
+    const unsubYields = subscribeToUserYields(
+      user.uid,
+      (cloudYields) => {
+        if (cloudYields.length === 0) return;
+        mergeCloudYieldPredictions(cloudYields)
+          .then((merged) => {
+            setSavedYields(merged);
+            if (merged.length > 0) {
+              setActiveYield((curr) => curr ?? merged[0]);
+            }
+            onDataChange();
+          })
+          .catch(() => {});
+      },
+      () => {
+        // Structured error logged in cloudSync; local IndexedDB stays active
+      }
+    );
+
+    const unsubSightings = subscribeToCloudPestSightings(
+      (cloudReports) => {
+        setCommunityReports((prev) => {
+          const byId = new Map<string, RegionalPestObservation>();
+          for (const rep of cloudReports) {
+            byId.set(rep.id, rep);
+          }
+          for (const rep of prev) {
+            if (!byId.has(rep.id)) {
+              byId.set(rep.id, rep);
+            }
+          }
+          return Array.from(byId.values()).sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+        });
+      },
+      () => {
+        // Structured error logged in cloudSync
+      }
+    );
+
+    return () => {
+      unsubYields();
+      unsubSightings();
+    };
+  }, [isAuthReady, isOnline, onDataChange, user]);
 
   const uploadedStageCount = useMemo(
     () => STAGE_ORDER.filter((key) => Boolean(stagePhotos[key]?.imageDataUrl)).length,
@@ -785,6 +845,9 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
       const nextList = await saveYieldPrediction(record);
       setSavedYields(nextList);
       setActiveYield(record);
+      if (user && user.emailVerified) {
+        syncYieldToCloud(user, record).catch(() => {});
+      }
       onDataChange();
     } catch (err) {
       setYieldError(err instanceof Error ? err.message : 'Yield prediction failed.');
@@ -798,6 +861,9 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
     setSavedYields(nextList);
     if (activeYield?.id === id) {
       setActiveYield(nextList[0] ?? null);
+    }
+    if (user && isOnline) {
+      deleteYieldFromCloud(user, id).catch(() => {});
     }
     onDataChange();
   };
@@ -899,6 +965,11 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
 
     setIsSubmittingReport(true);
     try {
+      const targetDistrict = radarDistrict.trim() || weather?.location.districtName || 'Dhaka';
+      const cleanCrop = reportCrop.trim();
+      const cleanPest = reportPest.trim();
+      const cleanNote = reportNote.trim();
+
       const res = await fetch('/api/pest-radar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -906,11 +977,11 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
         body: JSON.stringify({
           action: 'report',
           language: lang,
-          districtName: radarDistrict.trim() || weather?.location.districtName || 'Dhaka',
-          cropName: reportCrop.trim(),
-          pestName: reportPest.trim(),
+          districtName: targetDistrict,
+          cropName: cleanCrop,
+          pestName: cleanPest,
           severity: reportSeverity,
-          note: reportNote.trim(),
+          note: cleanNote,
         }),
       });
       const contentType = res.headers.get('content-type') || '';
@@ -919,8 +990,26 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
         throw new Error(data?.error || `HTTP ${res.status}`);
       }
       if (Array.isArray(data.reports)) {
-        setCommunityReports(data.reports);
+        setCommunityReports((prev) => {
+          const byId = new Map<string, RegionalPestObservation>();
+          for (const rep of data.reports as RegionalPestObservation[]) byId.set(rep.id, rep);
+          for (const rep of prev) if (!byId.has(rep.id)) byId.set(rep.id, rep);
+          return Array.from(byId.values()).sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+        });
       }
+
+      if (user && user.emailVerified) {
+        createCloudPestSighting(user, {
+          districtName: targetDistrict,
+          cropName: cleanCrop,
+          pestName: cleanPest,
+          severity: reportSeverity,
+          note: cleanNote,
+        }).catch(() => {});
+      }
+
       setReportPest('');
       setReportCrop('');
       setReportNote('');
@@ -1360,39 +1449,41 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
                     </div>
 
                     {/* Stage-by-Stage Health Timeline */}
-                    <div>
-                      <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-stone-700">
-                        <BarChart3 className="h-4 w-4 text-emerald-900" />
-                        <span>{c.stageTimelineTitle}</span>
-                      </h4>
-                      <div className="mt-2.5 space-y-2.5">
-                        {activeYield.stagesAnalyzed.map((st) => (
-                          <div
-                            key={st.stageKey}
-                            className="rounded-xl border border-stone-200 bg-stone-50/70 p-3"
-                          >
-                            <div className="flex items-center justify-between gap-2 text-xs">
-                              <span className="font-bold text-stone-900">{st.stageLabel}</span>
-                              <span className="font-mono-tabular font-semibold text-emerald-900">
-                                {st.healthScore}/100 · {c.vigorLabels[st.vigorStatus]}
-                              </span>
+                    {activeYield.stagesAnalyzed.length > 0 && (
+                      <div>
+                        <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-stone-700">
+                          <BarChart3 className="h-4 w-4 text-emerald-900" />
+                          <span>{c.stageTimelineTitle}</span>
+                        </h4>
+                        <div className="mt-2.5 space-y-2.5">
+                          {activeYield.stagesAnalyzed.map((st) => (
+                            <div
+                              key={st.stageKey}
+                              className="rounded-xl border border-stone-200 bg-stone-50/70 p-3"
+                            >
+                              <div className="flex items-center justify-between gap-2 text-xs">
+                                <span className="font-bold text-stone-900">{st.stageLabel}</span>
+                                <span className="font-mono-tabular font-semibold text-emerald-900">
+                                  {st.healthScore}/100 · {c.vigorLabels[st.vigorStatus]}
+                                </span>
+                              </div>
+                              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-stone-200">
+                                <div
+                                  className="h-full rounded-full bg-emerald-800"
+                                  style={{ width: `${Math.max(10, Math.min(100, st.healthScore))}%` }}
+                                />
+                              </div>
+                              <p className="mt-2 text-xs leading-relaxed text-stone-700">
+                                {st.visualObservations}
+                              </p>
+                              <p className="mt-1 text-xs font-medium text-emerald-900">
+                                {st.stageRecommendation}
+                              </p>
                             </div>
-                            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-stone-200">
-                              <div
-                                className="h-full rounded-full bg-emerald-800"
-                                style={{ width: `${Math.max(10, Math.min(100, st.healthScore))}%` }}
-                              />
-                            </div>
-                            <p className="mt-2 text-xs leading-relaxed text-stone-700">
-                              {st.visualObservations}
-                            </p>
-                            <p className="mt-1 text-xs font-medium text-emerald-900">
-                              {st.stageRecommendation}
-                            </p>
-                          </div>
-                        ))}
+                          ))}
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     {/* Weather Impact */}
                     {activeYield.weatherImpactSummary && (
@@ -1480,8 +1571,14 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
                           {c.maundSuffix})
                         </p>
                         <p className="mt-0.5 text-[11px] text-stone-500">
-                          {new Date(item.createdAt).toLocaleDateString()} · {item.stagesUploaded.length}{' '}
-                          stages
+                          {new Date(item.createdAt).toLocaleDateString()} ·{' '}
+                          {item.stagesUploaded.length > 0
+                            ? `${item.stagesUploaded.length} stages`
+                            : lang === 'bn'
+                            ? 'ক্লাউড সিঙ্ক'
+                            : lang === 'hi'
+                            ? 'क्लाउड सिंक'
+                            : 'Cloud Sync'}
                         </p>
                       </button>
 

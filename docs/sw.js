@@ -87,7 +87,7 @@ define(['./workbox-957bde9c'], (function (workbox) { 'use strict';
     "revision": "49bfbb394f0fe8f80bebcc6a5ef38d8d"
   }, {
     "url": "index.html",
-    "revision": "4d7d8dfd5d9a55a4670d9129c2a6c538"
+    "revision": "b65a2ec7a1bd9d76e2559635524263fd"
   }, {
     "url": "icon.svg",
     "revision": "6f5862cda0c04b3401bf6aae096cb7dd"
@@ -113,19 +113,19 @@ define(['./workbox-957bde9c'], (function (workbox) { 'use strict';
     "url": "assets/rolldown-runtime-WkwZ5CU-.js",
     "revision": null
   }, {
-    "url": "assets/react-vendor-DMc1sG5O.js",
+    "url": "assets/react-vendor-d4ozVTqN.js",
     "revision": null
   }, {
     "url": "assets/qr-engine-CXHAcuVq.js",
     "revision": null
   }, {
-    "url": "assets/lucide-icons-CyvXFQQ-.js",
+    "url": "assets/lucide-icons-Coyl88av.js",
     "revision": null
   }, {
-    "url": "assets/index-cpgPD1O-.css",
+    "url": "assets/index-Cg8FIQXm.css",
     "revision": null
   }, {
-    "url": "assets/index-BNfeEyr-.js",
+    "url": "assets/index-C0gVP_6b.js",
     "revision": null
   }, {
     "url": "assets/hero_farmland_dawn_1795261297830-Bl3SH4kv.jpg",
@@ -143,25 +143,25 @@ define(['./workbox-957bde9c'], (function (workbox) { 'use strict';
     "url": "assets/catalog-data-JT8MA4x3.js",
     "revision": null
   }, {
-    "url": "assets/YieldAndPestIntelligenceSection-CrQ5c6zW.js",
+    "url": "assets/YieldAndPestIntelligenceSection-Cqspe3QU.js",
     "revision": null
   }, {
-    "url": "assets/OfflineSyncDrawer-Cy8fmwyE.js",
+    "url": "assets/OfflineSyncDrawer-DCGMpuvU.js",
     "revision": null
   }, {
-    "url": "assets/FarmerProfileSection-Bd41yAwp.js",
+    "url": "assets/FarmerProfileSection-CNs2KCik.js",
     "revision": null
   }, {
-    "url": "assets/DiseaseScannerSection-DGIbhQf-.js",
+    "url": "assets/DiseaseScannerSection-D39Wiqq5.js",
     "revision": null
   }, {
-    "url": "assets/CropTipsSection-DZzcqdfs.js",
+    "url": "assets/CropTipsSection-TpzuDDKw.js",
     "revision": null
   }, {
-    "url": "assets/CropCalendarSection-Bry--05m.js",
+    "url": "assets/CropCalendarSection-Dmz5VBZc.js",
     "revision": null
   }, {
-    "url": "assets/AgroServiceHubSection-Bjb0L_Ok.js",
+    "url": "assets/AgroServiceHubSection-CqJ-sNFj.js",
     "revision": null
   }, {
     "url": "apple-touch-icon.png",

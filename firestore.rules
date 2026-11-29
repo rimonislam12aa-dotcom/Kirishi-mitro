@@ -1,0 +1,293 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Security Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedStringList(arr, maxItems) {
+      return arr is list && arr.size() <= maxItems && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // Entity 1: FarmerCloudProfile (/users/{userId})
+    function isValidFarmerProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'farmerName', 'phone', 'villageOrUnion',
+          'farmArea', 'farmUnit', 'activeCropId', 'activeCropSowDate',
+          'language', 'bookmarkedTipIds', 'completedStageKeys', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'farmerName', 'phone', 'villageOrUnion',
+          'farmArea', 'farmUnit', 'activeCropId', 'activeCropSowDate',
+          'language', 'bookmarkedTipIds', 'completedStageKeys', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isBoundedString(data.displayName, 0, 100)
+        && isBoundedString(data.email, 0, 160)
+        && isBoundedString(data.farmerName, 1, 100)
+        && isBoundedString(data.phone, 0, 32)
+        && isBoundedString(data.villageOrUnion, 1, 120)
+        && isBoundedString(data.farmArea, 1, 24)
+        && data.farmUnit in ['bigha', 'decimal', 'acre']
+        && isBoundedString(data.activeCropId, 1, 64)
+        && isBoundedString(data.activeCropSowDate, 4, 20)
+        && data.language in ['bn', 'hi', 'en']
+        && isBoundedStringList(data.bookmarkedTipIds, 40)
+        && isBoundedStringList(data.completedStageKeys, 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Entity 2: CloudDiagnosisRecord (/users/{userId}/diagnoses/{diagnosisId})
+    function isValidCloudDiagnosis(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'language', 'cropName', 'diseaseName', 'scientificName',
+          'pathogenType', 'severity', 'diseaseStage', 'spreadRisk', 'confidence',
+          'rootCause', 'immediateAction', 'symptoms', 'organicTreatment',
+          'chemicalTreatment', 'dosageAndSprayGuide', 'harvestWaitDays',
+          'differentialDiagnosis', 'prevention', 'audioSummary',
+          'clientCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'language', 'cropName', 'diseaseName', 'scientificName',
+          'pathogenType', 'severity', 'diseaseStage', 'spreadRisk', 'confidence',
+          'rootCause', 'immediateAction', 'symptoms', 'organicTreatment',
+          'chemicalTreatment', 'dosageAndSprayGuide', 'harvestWaitDays',
+          'differentialDiagnosis', 'prevention', 'audioSummary',
+          'clientCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.language in ['bn', 'hi', 'en']
+        && isBoundedString(data.cropName, 1, 100)
+        && isBoundedString(data.diseaseName, 1, 160)
+        && isBoundedString(data.scientificName, 0, 160)
+        && data.pathogenType in ['fungal', 'bacterial', 'viral', 'pest', 'deficiency', 'healthy', 'unclear']
+        && data.severity in ['healthy', 'low', 'moderate', 'high']
+        && isBoundedString(data.diseaseStage, 0, 120)
+        && data.spreadRisk in ['low', 'moderate', 'high']
+        && data.confidence is int && data.confidence >= 0 && data.confidence <= 100
+        && isBoundedString(data.rootCause, 0, 1000)
+        && isBoundedString(data.immediateAction, 0, 1000)
+        && isBoundedStringList(data.symptoms, 8)
+        && isBoundedStringList(data.organicTreatment, 8)
+        && isBoundedStringList(data.chemicalTreatment, 8)
+        && isBoundedString(data.dosageAndSprayGuide, 0, 1000)
+        && isBoundedString(data.harvestWaitDays, 0, 160)
+        && isBoundedString(data.differentialDiagnosis, 0, 600)
+        && isBoundedStringList(data.prevention, 8)
+        && isBoundedString(data.audioSummary, 0, 1200)
+        && isBoundedString(data.clientCreatedAt, 4, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Entity 3: CloudYieldPredictionRecord (/users/{userId}/yieldPredictions/{predictionId})
+    function isValidCloudYield(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'language', 'cropName', 'variety', 'landArea', 'landUnit',
+          'soilType', 'irrigationLevel', 'fertilizerRegime', 'districtName',
+          'projectedYieldPerBighaKg', 'projectedTotalYieldKg',
+          'projectedYieldMinKg', 'projectedYieldMaxKg', 'yieldGrade',
+          'confidencePercent', 'estimatedHarvestWindow', 'weatherImpactSummary',
+          'yieldDrivers', 'yieldBottlenecks', 'boosterActionPlan', 'audioSummary',
+          'clientCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'language', 'cropName', 'variety', 'landArea', 'landUnit',
+          'soilType', 'irrigationLevel', 'fertilizerRegime', 'districtName',
+          'projectedYieldPerBighaKg', 'projectedTotalYieldKg',
+          'projectedYieldMinKg', 'projectedYieldMaxKg', 'yieldGrade',
+          'confidencePercent', 'estimatedHarvestWindow', 'weatherImpactSummary',
+          'yieldDrivers', 'yieldBottlenecks', 'boosterActionPlan', 'audioSummary',
+          'clientCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.language in ['bn', 'hi', 'en']
+        && isBoundedString(data.cropName, 1, 100)
+        && isBoundedString(data.variety, 0, 100)
+        && data.landArea is number && data.landArea > 0 && data.landArea <= 100000
+        && data.landUnit in ['bigha', 'decimal', 'acre', 'hectare']
+        && isBoundedString(data.soilType, 0, 60)
+        && isBoundedString(data.irrigationLevel, 0, 60)
+        && isBoundedString(data.fertilizerRegime, 0, 60)
+        && isBoundedString(data.districtName, 0, 100)
+        && data.projectedYieldPerBighaKg is number && data.projectedYieldPerBighaKg >= 0 && data.projectedYieldPerBighaKg <= 1000000
+        && data.projectedTotalYieldKg is number && data.projectedTotalYieldKg >= 0 && data.projectedTotalYieldKg <= 100000000
+        && data.projectedYieldMinKg is number && data.projectedYieldMinKg >= 0 && data.projectedYieldMinKg <= 100000000
+        && data.projectedYieldMaxKg is number && data.projectedYieldMaxKg >= 0 && data.projectedYieldMaxKg <= 100000000
+        && data.yieldGrade in ['bumper', 'above_average', 'average', 'below_average', 'at_risk']
+        && data.confidencePercent is int && data.confidencePercent >= 0 && data.confidencePercent <= 100
+        && isBoundedString(data.estimatedHarvestWindow, 0, 160)
+        && isBoundedString(data.weatherImpactSummary, 0, 800)
+        && isBoundedStringList(data.yieldDrivers, 6)
+        && isBoundedStringList(data.yieldBottlenecks, 6)
+        && isBoundedStringList(data.boosterActionPlan, 6)
+        && isBoundedString(data.audioSummary, 0, 1200)
+        && isBoundedString(data.clientCreatedAt, 4, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Entity 4: CommunityPestSighting (/pestSightings/{sightingId})
+    function isValidPestSighting(data) {
+      return data.keys().hasAll([
+          'id', 'reporterId', 'reporterName', 'districtName', 'cropName',
+          'pestName', 'severity', 'note', 'visibility', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'reporterId', 'reporterName', 'districtName', 'cropName',
+          'pestName', 'severity', 'note', 'visibility', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.reporterId)
+        && data.reporterId == request.auth.uid
+        && isBoundedString(data.reporterName, 1, 60)
+        && isBoundedString(data.districtName, 2, 80)
+        && isBoundedString(data.cropName, 2, 80)
+        && isBoundedString(data.pestName, 2, 100)
+        && data.severity in ['early', 'moderate', 'severe']
+        && isBoundedString(data.note, 0, 240)
+        && data.visibility == 'regional'
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isEmailVerified()
+        && isValidFarmerProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isEmailVerified()
+        && isValidFarmerProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'farmerName', 'phone', 'villageOrUnion',
+          'farmArea', 'farmUnit', 'activeCropId', 'activeCropSowDate',
+          'language', 'bookmarkedTipIds', 'completedStageKeys', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /diagnoses/{diagnosisId} {
+        allow get: if isValidId(userId) && isValidId(diagnosisId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow list: if isSignedIn() && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(diagnosisId)
+          && isOwner(userId)
+          && isEmailVerified()
+          && isValidCloudDiagnosis(incoming())
+          && incoming().id == diagnosisId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId) && isValidId(diagnosisId)
+          && isOwner(userId)
+          && isEmailVerified()
+          && isValidCloudDiagnosis(incoming())
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'cropName', 'diseaseName', 'scientificName', 'pathogenType', 'severity',
+            'diseaseStage', 'spreadRisk', 'confidence', 'rootCause', 'immediateAction',
+            'symptoms', 'organicTreatment', 'chemicalTreatment', 'dosageAndSprayGuide',
+            'harvestWaitDays', 'differentialDiagnosis', 'prevention', 'audioSummary',
+            'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isValidId(userId) && isValidId(diagnosisId) && isOwner(userId);
+      }
+
+      match /yieldPredictions/{predictionId} {
+        allow get: if isValidId(userId) && isValidId(predictionId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow list: if isSignedIn() && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(predictionId)
+          && isOwner(userId)
+          && isEmailVerified()
+          && isValidCloudYield(incoming())
+          && incoming().id == predictionId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId) && isValidId(predictionId)
+          && isOwner(userId)
+          && isEmailVerified()
+          && isValidCloudYield(incoming())
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'cropName', 'variety', 'landArea', 'landUnit', 'soilType',
+            'irrigationLevel', 'fertilizerRegime', 'districtName',
+            'projectedYieldPerBighaKg', 'projectedTotalYieldKg',
+            'projectedYieldMinKg', 'projectedYieldMaxKg', 'yieldGrade',
+            'confidencePercent', 'estimatedHarvestWindow', 'weatherImpactSummary',
+            'yieldDrivers', 'yieldBottlenecks', 'boosterActionPlan', 'audioSummary',
+            'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isValidId(userId) && isValidId(predictionId) && isOwner(userId);
+      }
+    }
+
+    match /pestSightings/{sightingId} {
+      allow get: if isValidId(sightingId) && isSignedIn() && resource != null && resource.data.visibility == 'regional';
+      allow list: if isSignedIn() && resource.data.visibility == 'regional';
+      allow create: if isValidId(sightingId)
+        && isSignedIn()
+        && isEmailVerified()
+        && isValidPestSighting(incoming())
+        && incoming().id == sightingId
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(sightingId) && isSignedIn() && resource != null && existing().reporterId == request.auth.uid;
+    }
+  }
+}

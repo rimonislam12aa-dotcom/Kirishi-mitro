@@ -226,6 +226,26 @@ export async function deleteDiagnosis(id: string): Promise<DiseaseDiagnosis[]> {
   return getDiagnoses();
 }
 
+export async function mergeCloudDiagnoses(
+  cloudItems: DiseaseDiagnosis[]
+): Promise<DiseaseDiagnosis[]> {
+  if (cloudItems.length === 0) return getDiagnoses();
+  const existing = await getDiagnoses();
+  const existingById = new Map(existing.map((item) => [item.id, item]));
+  const toPut: DiseaseDiagnosis[] = cloudItems.map((cloudItem) => {
+    const local = existingById.get(cloudItem.id);
+    if (!local) return cloudItem;
+    return {
+      ...cloudItem,
+      imageDataUrl: local.imageDataUrl || cloudItem.imageDataUrl || '',
+      affectedPart: local.affectedPart || cloudItem.affectedPart,
+      growthStage: local.growthStage || cloudItem.growthStage,
+    };
+  });
+  await putManyInStore(STORES.DIAGNOSES, toPut);
+  return getDiagnoses();
+}
+
 export async function getYieldPredictions(): Promise<YieldPredictionRecord[]> {
   const items = await getAllFromStore<YieldPredictionRecord>(STORES.YIELD_PREDICTIONS);
   return items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -245,6 +265,30 @@ export async function saveManyYieldPredictions(list: YieldPredictionRecord[]): P
 
 export async function deleteYieldPrediction(id: string): Promise<YieldPredictionRecord[]> {
   await deleteByKey(STORES.YIELD_PREDICTIONS, id);
+  return getYieldPredictions();
+}
+
+export async function mergeCloudYieldPredictions(
+  cloudItems: YieldPredictionRecord[]
+): Promise<YieldPredictionRecord[]> {
+  if (cloudItems.length === 0) return getYieldPredictions();
+  const existing = await getYieldPredictions();
+  const existingById = new Map(existing.map((item) => [item.id, item]));
+  const toPut: YieldPredictionRecord[] = cloudItems.map((cloudItem) => {
+    const local = existingById.get(cloudItem.id);
+    if (!local) return cloudItem;
+    return {
+      ...cloudItem,
+      sowingDate: local.sowingDate || cloudItem.sowingDate,
+      stagesUploaded:
+        local.stagesUploaded.length > 0 ? local.stagesUploaded : cloudItem.stagesUploaded,
+      stageThumbnails:
+        local.stageThumbnails.length > 0 ? local.stageThumbnails : cloudItem.stageThumbnails,
+      stagesAnalyzed:
+        local.stagesAnalyzed.length > 0 ? local.stagesAnalyzed : cloudItem.stagesAnalyzed,
+    };
+  });
+  await putManyInStore(STORES.YIELD_PREDICTIONS, toPut);
   return getYieldPredictions();
 }
 

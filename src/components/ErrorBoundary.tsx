@@ -3,16 +3,33 @@ import { AlertTriangle, RotateCw } from 'lucide-react';
 
 interface ErrorBoundaryState {
   hasError: boolean;
+  errorNotice: string | null;
 }
 
 export class AppErrorBoundary extends React.Component<
   { children: React.ReactNode },
   ErrorBoundaryState
 > {
-  state: ErrorBoundaryState = { hasError: false };
+  state: ErrorBoundaryState = { hasError: false, errorNotice: null };
 
-  static getDerivedStateFromError(): ErrorBoundaryState {
-    return { hasError: true };
+  static getDerivedStateFromError(error: unknown): ErrorBoundaryState {
+    let errorNotice: string | null = null;
+    if (error instanceof Error && error.message.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(error.message) as { error?: string };
+        const raw = String(parsed.error || '').toLowerCase();
+        if (raw.includes('quota exceeded') || raw.includes('resource-exhausted')) {
+          errorNotice =
+            'ফ্রি ক্লাউড ডাটাবেজের দৈনিক কোটা পূর্ণ হয়েছে। আপনার অফলাইন ডেটা নিরাপদ আছে—পুনরায় লোড করুন।';
+        } else if (raw.includes('permission')) {
+          errorNotice =
+            'ক্লাউড অ্যাকাউন্ট যাচাই করতে পুনরায় লোড করে গুগল দিয়ে লগইন করুন।';
+        }
+      } catch {
+        // Ignore JSON parse fallback
+      }
+    }
+    return { hasError: true, errorNotice };
   }
 
   componentDidCatch(error: unknown) {
@@ -50,7 +67,8 @@ export class AppErrorBoundary extends React.Component<
             কৃষি মিত্র (Krishi Mitra)
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-zinc-600">
-            পৃষ্ঠাটি লোড করতে সাময়িক সমস্যা হয়েছে। নিচের বোতামে চাপ দিয়ে পুনরায় চালু করুন।
+            {this.state.errorNotice ??
+              'পৃষ্ঠাটি লোড করতে সাময়িক সমস্যা হয়েছে। নিচের বোতামে চাপ দিয়ে পুনরায় চালু করুন।'}
           </p>
           <button
             type="button"

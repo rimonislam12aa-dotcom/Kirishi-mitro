@@ -1,21 +1,29 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   ArrowRight,
   Bell,
   BellOff,
   Bookmark,
   Camera,
   CheckCircle2,
+  Cloud,
+  CloudOff,
   Database,
   Edit3,
   Globe,
+  Loader2,
+  LogIn,
+  LogOut,
   MapPin,
   Phone,
   RefreshCw,
   Save,
+  ShieldCheck,
   Sprout,
   User,
 } from 'lucide-react';
+import { User as FirebaseUser } from 'firebase/auth';
 import { CROP_CALENDAR_DATA } from '../catalog/cropCalendarData';
 import { LANGUAGE_OPTIONS, Translations } from '../catalog/i18n';
 import {
@@ -32,8 +40,6 @@ import {
 import { PWAInstallButton } from './PWAInstallButton';
 import { QrCodeDisplay } from './QrCodeDisplay';
 
-const FARMER_PROFILE_STORAGE_KEY = 'krishi_mitra_farmer_profile_v1';
-
 interface FarmerProfileSectionProps {
   t: Translations;
   lang: AppLanguage;
@@ -49,6 +55,18 @@ interface FarmerProfileSectionProps {
   activeCropId: string;
   activeCropSowDate: string;
   visitorStats: VisitorStats | null;
+  farmerProfile: FarmerProfileData;
+  firebaseUser: FirebaseUser | null;
+  isAuthReady: boolean;
+  isSigningIn: boolean;
+  authError: string | null;
+  cloudSyncStatus: 'idle' | 'syncing' | 'synced' | 'error';
+  lastCloudSyncAt: string | null;
+  cloudError: string | null;
+  onGoogleLogin: () => Promise<void>;
+  onGoogleLogout: () => Promise<void>;
+  onCloudSyncNow: () => Promise<void>;
+  onSaveFarmerProfile: (next: FarmerProfileData) => Promise<void>;
   onChangeLanguage: (lang: AppLanguage) => Promise<void>;
   onTogglePush: (enable: boolean) => Promise<{ osGranted: boolean }>;
   onChangeAutoSyncInterval: (minutes: AutoSyncIntervalMinutes) => Promise<void>;
@@ -58,48 +76,6 @@ interface FarmerProfileSectionProps {
   onChangeActiveSowDate: (date: string) => void;
   onOpenCropFeature: (sectionId: 'calendar' | 'tips' | 'scanner' | 'yield-radar') => void;
   onOpenActiveCropPage: () => void;
-}
-
-const DEFAULT_PROFILE: Record<AppLanguage, FarmerProfileData> = {
-  bn: {
-    farmerName: 'কৃষক বন্ধু',
-    phone: '',
-    villageOrUnion: 'আদর্শ কৃষি খামার',
-    farmArea: '৫',
-    farmUnit: 'bigha',
-  },
-  hi: {
-    farmerName: 'किसान मित्र',
-    phone: '',
-    villageOrUnion: 'आदर्श कृषि फार्म',
-    farmArea: '5',
-    farmUnit: 'bigha',
-  },
-  en: {
-    farmerName: 'Farmer Friend',
-    phone: '',
-    villageOrUnion: 'Smart Family Farm',
-    farmArea: '5',
-    farmUnit: 'bigha',
-  },
-};
-
-function readStoredProfile(lang: AppLanguage): FarmerProfileData {
-  try {
-    const raw = window.localStorage.getItem(FARMER_PROFILE_STORAGE_KEY);
-    if (!raw) return DEFAULT_PROFILE[lang];
-    const parsed = JSON.parse(raw) as Partial<FarmerProfileData>;
-    return {
-      farmerName: parsed.farmerName?.trim() || DEFAULT_PROFILE[lang].farmerName,
-      phone: parsed.phone ?? '',
-      villageOrUnion: parsed.villageOrUnion?.trim() || DEFAULT_PROFILE[lang].villageOrUnion,
-      farmArea: parsed.farmArea?.trim() || DEFAULT_PROFILE[lang].farmArea,
-      farmUnit:
-        parsed.farmUnit === 'decimal' || parsed.farmUnit === 'acre' ? parsed.farmUnit : 'bigha',
-    };
-  } catch {
-    return DEFAULT_PROFILE[lang];
-  }
 }
 
 export const FarmerProfileSection: React.FC<FarmerProfileSectionProps> = ({
@@ -117,6 +93,18 @@ export const FarmerProfileSection: React.FC<FarmerProfileSectionProps> = ({
   activeCropId,
   activeCropSowDate,
   visitorStats,
+  farmerProfile,
+  firebaseUser,
+  isAuthReady,
+  isSigningIn,
+  authError,
+  cloudSyncStatus,
+  lastCloudSyncAt,
+  cloudError,
+  onGoogleLogin,
+  onGoogleLogout,
+  onCloudSyncNow,
+  onSaveFarmerProfile,
   onChangeLanguage,
   onTogglePush,
   onChangeAutoSyncInterval,
@@ -127,18 +115,16 @@ export const FarmerProfileSection: React.FC<FarmerProfileSectionProps> = ({
   onOpenCropFeature,
   onOpenActiveCropPage,
 }) => {
-  const [profile, setProfile] = useState<FarmerProfileData>(() => readStoredProfile(lang));
   const [isEditing, setIsEditing] = useState(false);
-  const [draft, setDraft] = useState<FarmerProfileData>(profile);
+  const [draft, setDraft] = useState<FarmerProfileData>(farmerProfile);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(FARMER_PROFILE_STORAGE_KEY, JSON.stringify(profile));
-    } catch {
-      // Ignore storage error
+    if (!isEditing) {
+      setDraft(farmerProfile);
     }
-  }, [profile]);
+  }, [farmerProfile, isEditing]);
 
   const activeCrop =
     CROP_CALENDAR_DATA.find((c) => c.id === activeCropId) ?? CROP_CALENDAR_DATA[0];
@@ -152,18 +138,23 @@ export const FarmerProfileSection: React.FC<FarmerProfileSectionProps> = ({
       ? { bigha: 'बीघा', decimal: 'डिसमिल', acre: 'एकड़' }
       : { bigha: 'Bigha', decimal: 'Decimal', acre: 'Acre' };
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    setProfile({
-      farmerName: draft.farmerName.trim() || DEFAULT_PROFILE[lang].farmerName,
-      phone: draft.phone.trim(),
-      villageOrUnion: draft.villageOrUnion.trim() || DEFAULT_PROFILE[lang].villageOrUnion,
-      farmArea: draft.farmArea.trim() || '1',
-      farmUnit: draft.farmUnit,
-    });
-    setIsEditing(false);
-    setSavedNotice(true);
-    window.setTimeout(() => setSavedNotice(false), 3500);
+    setIsSavingProfile(true);
+    try {
+      await onSaveFarmerProfile({
+        farmerName: draft.farmerName.trim() || farmerProfile.farmerName,
+        phone: draft.phone.trim(),
+        villageOrUnion: draft.villageOrUnion.trim() || farmerProfile.villageOrUnion,
+        farmArea: draft.farmArea.trim() || '1',
+        farmUnit: draft.farmUnit,
+      });
+      setIsEditing(false);
+      setSavedNotice(true);
+      window.setTimeout(() => setSavedNotice(false), 3500);
+    } finally {
+      setIsSavingProfile(false);
+    }
   };
 
   return (
@@ -173,6 +164,164 @@ export const FarmerProfileSection: React.FC<FarmerProfileSectionProps> = ({
       className="bg-[#F4F5F2] py-6 sm:py-9"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-6">
+        {/* Cloud Account & Google Sign-In Card */}
+        <div className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-6 shadow-xs">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3.5 min-w-0">
+              {firebaseUser?.photoURL ? (
+                <img
+                  src={firebaseUser.photoURL}
+                  alt={firebaseUser.displayName || farmerProfile.farmerName}
+                  referrerPolicy="no-referrer"
+                  className="h-12 w-12 shrink-0 rounded-xl border border-[#2E7D32]/30 object-cover"
+                />
+              ) : (
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#2E7D32]/25 bg-[#EEF4EA] text-[#2E7D32]">
+                  {firebaseUser ? <ShieldCheck className="h-6 w-6" /> : <Cloud className="h-6 w-6" />}
+                </div>
+              )}
+
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base sm:text-lg font-bold text-zinc-900">
+                    {lang === 'bn'
+                      ? 'গুগল লগইন ও ক্লাউড ডাটাবেজ'
+                      : lang === 'hi'
+                      ? 'Google लॉगिन और क्लाउड डेटाबेस'
+                      : 'Google Login & Cloud Database'}
+                  </h2>
+                  {firebaseUser && (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-[#2E7D32]/30 bg-[#EEF4EA] px-2 py-0.5 text-[11px] font-semibold text-[#1F4E23]">
+                      {cloudSyncStatus === 'syncing' ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : cloudSyncStatus === 'error' ? (
+                        <CloudOff className="h-3 w-3 text-amber-700" />
+                      ) : (
+                        <CheckCircle2 className="h-3 w-3 text-[#2E7D32]" />
+                      )}
+                      <span>
+                        {cloudSyncStatus === 'syncing'
+                          ? lang === 'bn'
+                            ? 'সিঙ্ক হচ্ছে...'
+                            : lang === 'hi'
+                            ? 'सिंक हो रहा है...'
+                            : 'Syncing...'
+                          : cloudSyncStatus === 'error'
+                          ? lang === 'bn'
+                            ? 'অফলাইন নিরাপদ'
+                            : lang === 'hi'
+                            ? 'ऑफलाइन सुरक्षित'
+                            : 'Offline Safe'
+                          : lang === 'bn'
+                          ? 'ক্লাউড সংযুক্ত'
+                          : lang === 'hi'
+                          ? 'क्लाउड कनेक्टेड'
+                          : 'Cloud Connected'}
+                      </span>
+                    </span>
+                  )}
+                </div>
+
+                {firebaseUser ? (
+                  <p className="mt-1 text-xs sm:text-sm text-zinc-600 break-words">
+                    <span className="font-semibold text-zinc-800">
+                      {firebaseUser.displayName || farmerProfile.farmerName}
+                    </span>
+                    {firebaseUser.email ? ` · ${firebaseUser.email}` : ''}
+                    {lastCloudSyncAt && (
+                      <span className="block sm:inline sm:ml-2 font-mono-tabular text-[11px] text-zinc-500">
+                        · {new Date(lastCloudSyncAt).toLocaleTimeString()}
+                      </span>
+                    )}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-xs sm:text-sm leading-relaxed text-zinc-600">
+                    {lang === 'bn'
+                      ? 'গুগল অ্যাকাউন্ট দিয়ে লগইন করলে আপনার খামারের প্রোফাইল, ফসলের সময়সূচি, বুকমার্ক, রোগ শনাক্ত ও ফলন পূর্বাভাস যেকোনো ফোনে নিরাপদে সংরক্ষিত থাকবে।'
+                      : lang === 'hi'
+                      ? 'Google से लॉगिन करने पर आपकी प्रोफ़ाइल, फसल शेड्यूल, बुकमार्क, रोग स्कैन और उपज अनुमान हर फोन में सुरक्षित सिंक रहेंगे।'
+                      : 'Sign in with Google to securely back up your farm profile, crop schedule, saved tips, disease diagnoses, and yield forecasts across devices.'}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              {!isAuthReady ? (
+                <span className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2 text-xs font-medium text-zinc-500">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>
+                    {lang === 'bn' ? 'অ্যাকাউন্ট যাচাই হচ্ছে...' : lang === 'hi' ? 'जाँच हो रही है...' : 'Checking...'}
+                  </span>
+                </span>
+              ) : firebaseUser ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={onCloudSyncNow}
+                    disabled={!isOnline || cloudSyncStatus === 'syncing'}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#2E7D32] px-4 py-2 text-xs font-semibold text-white hover:bg-[#256628] disabled:opacity-50 whitespace-nowrap"
+                  >
+                    <RefreshCw
+                      className={`h-4 w-4 ${cloudSyncStatus === 'syncing' ? 'animate-spin' : ''}`}
+                    />
+                    <span>
+                      {lang === 'bn'
+                        ? 'এখনই ক্লাউড সিঙ্ক করুন'
+                        : lang === 'hi'
+                        ? 'अभी क्लाउड सिंक करें'
+                        : 'Sync Cloud Now'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onGoogleLogout}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-zinc-300 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 whitespace-nowrap"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span>
+                      {lang === 'bn' ? 'লগ আউট' : lang === 'hi' ? 'लॉग आउट' : 'Sign Out'}
+                    </span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onGoogleLogin}
+                  disabled={!isOnline || isSigningIn}
+                  className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#2E7D32] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#256628] disabled:opacity-50 whitespace-nowrap"
+                >
+                  {isSigningIn ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <LogIn className="h-4 w-4" />
+                  )}
+                  <span>
+                    {isSigningIn
+                      ? lang === 'bn'
+                        ? 'লগইন হচ্ছে...'
+                        : lang === 'hi'
+                        ? 'लॉगिन हो रहा है...'
+                        : 'Signing in...'
+                      : lang === 'bn'
+                      ? 'Google দিয়ে লগইন করুন'
+                      : lang === 'hi'
+                      ? 'Google से लॉगिन करें'
+                      : 'Sign in with Google'}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {(authError || cloudError) && (
+            <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-950">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+              <span>{authError || cloudError}</span>
+            </div>
+          )}
+        </div>
+
         {/* Top Profile Identity Card */}
         <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xs">
           <div className="bg-gradient-to-r from-[#2E7D32] to-[#4D6A1F] px-5 py-6 text-white sm:px-7">
@@ -190,24 +339,24 @@ export const FarmerProfileSection: React.FC<FarmerProfileSectionProps> = ({
                       : 'My Farmer Profile'}
                   </p>
                   <h1 className="mt-0.5 truncate text-xl font-bold tracking-tight sm:text-2xl">
-                    {profile.farmerName}
+                    {farmerProfile.farmerName}
                   </h1>
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-lime-50">
                     <span className="inline-flex items-center gap-1">
                       <MapPin className="h-3.5 w-3.5 shrink-0" />
                       <span>
-                        {profile.villageOrUnion}
+                        {farmerProfile.villageOrUnion}
                         {weather?.location.districtName ? ` · ${weather.location.districtName}` : ''}
                       </span>
                     </span>
-                    {profile.phone && (
+                    {farmerProfile.phone && (
                       <span className="inline-flex items-center gap-1 font-mono-tabular">
                         <Phone className="h-3.5 w-3.5 shrink-0" />
-                        <span>{profile.phone}</span>
+                        <span>{farmerProfile.phone}</span>
                       </span>
                     )}
                     <span className="font-mono-tabular">
-                      {profile.farmArea} {unitLabels[profile.farmUnit]}
+                      {farmerProfile.farmArea} {unitLabels[farmerProfile.farmUnit]}
                     </span>
                   </div>
                 </div>
@@ -216,7 +365,7 @@ export const FarmerProfileSection: React.FC<FarmerProfileSectionProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  setDraft(profile);
+                  setDraft(farmerProfile);
                   setIsEditing((prev) => !prev);
                 }}
                 className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-white/40 bg-black/20 px-4 py-2 text-xs font-semibold text-white hover:bg-black/35 whitespace-nowrap shrink-0"
@@ -243,7 +392,13 @@ export const FarmerProfileSection: React.FC<FarmerProfileSectionProps> = ({
             <div className="flex items-center gap-2 border-b border-zinc-200 bg-[#EEF4EA] px-5 py-3 text-xs font-semibold text-[#1F4E23] sm:px-7">
               <CheckCircle2 className="h-4 w-4 text-[#2E7D32]" />
               <span>
-                {lang === 'bn'
+                {firebaseUser
+                  ? lang === 'bn'
+                    ? 'আপনার খামারের প্রোফাইল তথ্য ফোন ও ক্লাউডে সংরক্ষিত হয়েছে।'
+                    : lang === 'hi'
+                    ? 'आपकी प्रोफ़ाइल जानकारी फोन और क्लाउड में सहेज ली गई है।'
+                    : 'Your farmer profile details have been saved offline & synced to Cloud.'
+                  : lang === 'bn'
                   ? 'আপনার খামারের প্রোফাইল তথ্য সংরক্ষিত হয়েছে।'
                   : lang === 'hi'
                   ? 'आपकी प्रोफ़ाइल जानकारी सहेज ली गई है।'
@@ -332,7 +487,8 @@ export const FarmerProfileSection: React.FC<FarmerProfileSectionProps> = ({
               <div className="flex justify-end">
                 <button
                   type="submit"
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#2E7D32] px-5 py-2 text-xs font-semibold text-white hover:bg-[#256628]"
+                  disabled={isSavingProfile}
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#2E7D32] px-5 py-2 text-xs font-semibold text-white hover:bg-[#256628] disabled:opacity-60"
                 >
                   <Save className="h-4 w-4" />
                   <span>

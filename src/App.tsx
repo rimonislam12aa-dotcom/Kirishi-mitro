@@ -7,6 +7,7 @@ import {
   Camera,
   CheckCircle2,
   Circle,
+  Cloud,
   Radar,
   ShieldCheck,
   Sprout,
@@ -24,6 +25,16 @@ import { WeatherAlertSection } from './components/WeatherAlertSection';
 import { getTimeSlotFieldAdvisory } from './catalog/agroAdvisoryData';
 import { CROP_CALENDAR_DATA } from './catalog/cropCalendarData';
 import { AudioPlayerProvider, useAudioPlayer } from './context/AudioPlayerContext';
+import { useAuth } from './context/AuthContext';
+import {
+  formatCloudSyncError,
+  readStoredFarmerProfile,
+  subscribeToUserDiagnoses,
+  subscribeToUserProfile,
+  syncAllLocalToCloud,
+  upsertCloudUserProfile,
+  writeStoredFarmerProfile,
+} from './lib/cloudSync';
 import {
   CROP_SUB_ROUTE_CATALOG,
   getRouteHref,
@@ -82,12 +93,15 @@ import {
   getSavedLanguage,
   getSavedPushEnabled,
   getWeatherCache,
+  getYieldPredictions,
   initializeOfflineDatabase,
+  mergeCloudDiagnoses,
   saveAutoSyncIntervalMinutes,
   saveCachedVisitorStats,
   saveLanguagePreference,
   saveLastAutoUpdateAt,
   savePushEnabled,
+  setCropTipsBulk,
   toggleCropTipBookmark,
 } from './lib/offlineDb';
 import {
@@ -103,6 +117,7 @@ import {
   CropFeatureRouteId,
   CropTip,
   DiseaseDiagnosis,
+  FarmerProfileData,
   GeoLocationInfo,
   NavSection,
   OfflineDbStats,
@@ -235,6 +250,15 @@ function getOrUpdateLocalVisitorStats(countVisit: boolean): VisitorStats {
 const KrishiAppContent: React.FC = () => {
   const isOnline = useOnlineStatus();
   const { currentTrack, playTrack } = useAudioPlayer();
+  const {
+    user: firebaseUser,
+    isAuthReady,
+    isSigningIn,
+    authError,
+    signInWithGoogle,
+    logout: signOutFirebase,
+    clearAuthError,
+  } = useAuth();
 
   // মূল অ্যাপের স্টেটসমূহ (প্যারেন্ট-চাইল্ড রাউটিং ও ডেটা স্টেট)
   const [lang, setLang] = useState<AppLanguage>('bn');
@@ -305,6 +329,14 @@ const KrishiAppContent: React.FC = () => {
       return {};
     }
   });
+  const [farmerProfile, setFarmerProfile] = useState<FarmerProfileData>(() =>
+    readStoredFarmerProfile('bn')
+  );
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'error'>(
+    'idle'
+  );
+  const [lastCloudSyncAt, setLastCloudSyncAt] = useState<string | null>(null);
+  const [cloudError, setCloudError] = useState<string | null>(null);
 
   const dispatchedAlertKeysRef = useRef<Set<string>>(new Set());
   const toastTimerRef = useRef<number | null>(null);
@@ -312,6 +344,7 @@ const KrishiAppContent: React.FC = () => {
   const sessionEventIdRef = useRef<string>(createVisitorEventId());
   const activeVisitorIdRef = useRef<string | null>(null);
   const autoRefreshInFlightRef = useRef(false);
+  const initialCloudSyncedUidRef = useRef<string | null>(null);
   const visitorWsRef = useRef<WebSocket | null>(null);
   const visitorWsPingRef = useRef<number | null>(null);
   const visitorWsReconnectRef = useRef<number | null>(null);
@@ -926,10 +959,324 @@ const KrishiAppContent: React.FC = () => {
     };
   }, [autoSyncIntervalMinutes, lastAutoUpdateAt, runScheduledAutoSync]);
 
+  const pushProfileSnapshotToCloud = useCallback(
+    async (overrides?: {
+      profile?: FarmerProfileData;
+      activeCropId?: string;
+      activeCropSowDate?: string;
+      language?: AppLanguage;
+      bookmarkedTipIds?: string[];
+      completedStageKeys?: Record<string, boolean>;
+    }) => {
+      if (!firebaseUser || !firebaseUser.emailVerified || !navigator.onLine) return;
+      setCloudSyncStatus('syncing');
+      setCloudError(null);
+      try {
+        await upsertCloudUserProfile(firebaseUser, {
+          profile: overrides?.profile ?? farmerProfile,
+          activeCropId: overrides?.activeCropId ?? activeCropId,
+          activeCropSowDate: overrides?.activeCropSowDate ?? activeCropSowDate,
+          language: overrides?.language ?? lang,
+          bookmarkedTipIds:
+            overrides?.bookmarkedTipIds ??
+            tips.filter((item) => item.bookmarked).map((item) => item.id),
+          completedStageKeys: overrides?.completedStageKeys ?? completedStageKeys,
+        });
+        setCloudSyncStatus('synced');
+        setLastCloudSyncAt(new Date().toISOString());
+      } catch (err) {
+        setCloudSyncStatus('error');
+        setCloudError(formatCloudSyncError(err, lang));
+      }
+    },
+    [
+      activeCropId,
+      activeCropSowDate,
+      completedStageKeys,
+      farmerProfile,
+      firebaseUser,
+      lang,
+      tips,
+    ]
+  );
+
+  // Firebase Auth লগইন থাকলে ক্লাউড ডাটাবেজের সাথে প্রোফাইল ও রোগ স্ক্যান রিয়েল-টাইম সিঙ্ক হবে
+  useEffect(() => {
+    if (!isAuthReady) return;
+    if (!firebaseUser) {
+      initialCloudSyncedUidRef.current = null;
+      setCloudSyncStatus('idle');
+      setCloudError(null);
+      return;
+    }
+    if (!firebaseUser.emailVerified || !isOnline) return;
+
+    const uid = firebaseUser.uid;
+    let disposed = false;
+
+    const unsubProfile = subscribeToUserProfile(
+      uid,
+      async (cloudProfile) => {
+        if (disposed) return;
+
+        if (!cloudProfile) {
+          // প্রথমবার গুগল লগইন করলে ফোনের অফলাইন ডেটা ক্লাউডে ব্যাকআপ নেওয়া হবে
+          if (initialCloudSyncedUidRef.current !== uid) {
+            initialCloudSyncedUidRef.current = uid;
+            setCloudSyncStatus('syncing');
+            try {
+              const [localDiags, localYields, localTips] = await Promise.all([
+                getDiagnoses(),
+                getYieldPredictions(),
+                getCropTips(),
+              ]);
+              await syncAllLocalToCloud({
+                user: firebaseUser,
+                profileInput: {
+                  profile: farmerProfile,
+                  activeCropId,
+                  activeCropSowDate,
+                  language: lang,
+                  bookmarkedTipIds: localTips
+                    .filter((item) => item.bookmarked)
+                    .map((item) => item.id),
+                  completedStageKeys,
+                },
+                diagnoses: localDiags,
+                yieldPredictions: localYields,
+              });
+              if (!disposed) {
+                setCloudSyncStatus('synced');
+                setLastCloudSyncAt(new Date().toISOString());
+                setCloudError(null);
+              }
+            } catch (err) {
+              if (!disposed) {
+                setCloudSyncStatus('error');
+                setCloudError(formatCloudSyncError(err, lang));
+              }
+            }
+          }
+          return;
+        }
+
+        // ক্লাউড থেকে আসা প্রোফাইল ও ফসল ডেটা লোকাল স্টেটে নিরাপদে সমন্বয় করা
+        const mergedProfile: FarmerProfileData = {
+          farmerName: cloudProfile.farmerName || farmerProfile.farmerName,
+          phone: cloudProfile.phone || farmerProfile.phone,
+          villageOrUnion: cloudProfile.villageOrUnion || farmerProfile.villageOrUnion,
+          farmArea: cloudProfile.farmArea || farmerProfile.farmArea,
+          farmUnit: cloudProfile.farmUnit || farmerProfile.farmUnit,
+        };
+        setFarmerProfile(mergedProfile);
+        writeStoredFarmerProfile(mergedProfile);
+
+        if (cloudProfile.activeCropId) {
+          setActiveCropId(cloudProfile.activeCropId);
+          try {
+            window.localStorage.setItem('krishi_mitra_active_crop_id', cloudProfile.activeCropId);
+          } catch {
+            // Ignore
+          }
+        }
+        if (cloudProfile.activeCropSowDate) {
+          setActiveCropSowDate(cloudProfile.activeCropSowDate);
+          try {
+            window.localStorage.setItem(
+              'krishi_mitra_active_sow_date',
+              cloudProfile.activeCropSowDate
+            );
+          } catch {
+            // Ignore
+          }
+        }
+
+        if (cloudProfile.completedStageKeys.length > 0) {
+          setCompletedStageKeys((prev) => {
+            const next = { ...prev };
+            let changed = false;
+            for (const key of cloudProfile.completedStageKeys) {
+              if (!next[key]) {
+                next[key] = true;
+                changed = true;
+              }
+            }
+            if (changed) {
+              try {
+                window.localStorage.setItem('krishi_mitra_completed_stages', JSON.stringify(next));
+              } catch {
+                // Ignore
+              }
+              return next;
+            }
+            return prev;
+          });
+        }
+
+        if (cloudProfile.bookmarkedTipIds.length > 0) {
+          const cloudBookmarks = new Set(cloudProfile.bookmarkedTipIds);
+          getCropTips()
+            .then(async (currentTips) => {
+              const needsMerge = currentTips.some(
+                (tip) => cloudBookmarks.has(tip.id) && !tip.bookmarked
+              );
+              if (needsMerge) {
+                const updatedTips = await setCropTipsBulk(
+                  currentTips.map((tip) =>
+                    cloudBookmarks.has(tip.id) ? { ...tip, bookmarked: true } : tip
+                  )
+                );
+                if (!disposed) {
+                  setTips(updatedTips);
+                }
+              }
+            })
+            .catch(() => {});
+        }
+
+        if (initialCloudSyncedUidRef.current !== uid) {
+          initialCloudSyncedUidRef.current = uid;
+          Promise.all([getDiagnoses(), getYieldPredictions()])
+            .then(([localDiags, localYields]) =>
+              syncAllLocalToCloud({
+                user: firebaseUser,
+                profileInput: {
+                  profile: mergedProfile,
+                  activeCropId: cloudProfile.activeCropId || activeCropId,
+                  activeCropSowDate: cloudProfile.activeCropSowDate || activeCropSowDate,
+                  language: lang,
+                  bookmarkedTipIds: Array.from(
+                    new Set([
+                      ...cloudProfile.bookmarkedTipIds,
+                      ...tips.filter((item) => item.bookmarked).map((item) => item.id),
+                    ])
+                  ),
+                  completedStageKeys,
+                },
+                diagnoses: localDiags,
+                yieldPredictions: localYields,
+              })
+            )
+            .catch(() => {});
+        }
+
+        if (!disposed) {
+          setCloudSyncStatus('synced');
+          setLastCloudSyncAt(cloudProfile.updatedAtIso || new Date().toISOString());
+          setCloudError(null);
+        }
+      },
+      (err) => {
+        if (!disposed) {
+          setCloudSyncStatus('error');
+          setCloudError(formatCloudSyncError(err, lang));
+        }
+      }
+    );
+
+    const unsubDiagnoses = subscribeToUserDiagnoses(
+      uid,
+      (cloudDiags) => {
+        if (disposed || cloudDiags.length === 0) return;
+        mergeCloudDiagnoses(cloudDiags)
+          .then((merged) => {
+            if (!disposed) {
+              setDiagnoses(merged);
+              refreshStats();
+            }
+          })
+          .catch(() => {});
+      },
+      (err) => {
+        if (!disposed) {
+          setCloudError(formatCloudSyncError(err, lang));
+        }
+      }
+    );
+
+    return () => {
+      disposed = true;
+      unsubProfile();
+      unsubDiagnoses();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthReady, firebaseUser?.uid, firebaseUser?.emailVerified, isOnline]);
+
+  const handleGoogleLogin = useCallback(async () => {
+    setCloudError(null);
+    const loggedUser = await signInWithGoogle(lang);
+    if (loggedUser && !farmerProfile.farmerName.trim()) {
+      const nextProf: FarmerProfileData = {
+        ...farmerProfile,
+        farmerName: loggedUser.displayName?.trim() || farmerProfile.farmerName,
+      };
+      setFarmerProfile(nextProf);
+      writeStoredFarmerProfile(nextProf);
+    }
+  }, [farmerProfile, lang, signInWithGoogle]);
+
+  const handleGoogleLogout = useCallback(async () => {
+    clearAuthError();
+    setCloudError(null);
+    await signOutFirebase();
+    setCloudSyncStatus('idle');
+    setLastCloudSyncAt(null);
+  }, [clearAuthError, signOutFirebase]);
+
+  const handleCloudSyncNow = useCallback(async () => {
+    if (!firebaseUser || !firebaseUser.emailVerified || !navigator.onLine) return;
+    setCloudSyncStatus('syncing');
+    setCloudError(null);
+    try {
+      const [localDiags, localYields, localTips] = await Promise.all([
+        getDiagnoses(),
+        getYieldPredictions(),
+        getCropTips(),
+      ]);
+      await syncAllLocalToCloud({
+        user: firebaseUser,
+        profileInput: {
+          profile: farmerProfile,
+          activeCropId,
+          activeCropSowDate,
+          language: lang,
+          bookmarkedTipIds: localTips
+            .filter((item) => item.bookmarked)
+            .map((item) => item.id),
+          completedStageKeys,
+        },
+        diagnoses: localDiags,
+        yieldPredictions: localYields,
+      });
+      setCloudSyncStatus('synced');
+      setLastCloudSyncAt(new Date().toISOString());
+    } catch (err) {
+      setCloudSyncStatus('error');
+      setCloudError(formatCloudSyncError(err, lang));
+    }
+  }, [
+    activeCropId,
+    activeCropSowDate,
+    completedStageKeys,
+    farmerProfile,
+    firebaseUser,
+    lang,
+  ]);
+
+  const handleSaveFarmerProfile = useCallback(
+    async (next: FarmerProfileData) => {
+      setFarmerProfile(next);
+      writeStoredFarmerProfile(next);
+      await pushProfileSnapshotToCloud({ profile: next });
+    },
+    [pushProfileSnapshotToCloud]
+  );
+
   const handleLanguageChange = async (newLang: AppLanguage) => {
     setLang(newLang);
     await saveLanguagePreference(newLang);
     document.documentElement.lang = newLang;
+    pushProfileSnapshotToCloud({ language: newLang }).catch(() => {});
   };
 
   // ব্রাউজার হিস্ট্রি ও প্যারেন্ট-চাইল্ড রাউট সিঙ্ক (Back/Forward এবং ডিপ-লিঙ্ক সাপোর্ট)
@@ -1086,36 +1433,48 @@ const KrishiAppContent: React.FC = () => {
     [handleOpenSubRoute, handleSelectPage, scrollToElementOnPage]
   );
 
-  const handleSelectActiveCrop = useCallback((id: string) => {
-    setActiveCropId(id);
-    try {
-      window.localStorage.setItem('krishi_mitra_active_crop_id', id);
-    } catch {
-      // Ignore storage error
-    }
-  }, []);
-
-  const handleChangeActiveSowDate = useCallback((dateStr: string) => {
-    setActiveCropSowDate(dateStr);
-    try {
-      window.localStorage.setItem('krishi_mitra_active_sow_date', dateStr);
-    } catch {
-      // Ignore storage error
-    }
-  }, []);
-
-  const handleToggleStageComplete = useCallback((cropId: string, dayOffset: number) => {
-    setCompletedStageKeys((prev) => {
-      const key = `${cropId}:${dayOffset}`;
-      const next = { ...prev, [key]: !prev[key] };
+  const handleSelectActiveCrop = useCallback(
+    (id: string) => {
+      setActiveCropId(id);
       try {
-        window.localStorage.setItem('krishi_mitra_completed_stages', JSON.stringify(next));
+        window.localStorage.setItem('krishi_mitra_active_crop_id', id);
       } catch {
         // Ignore storage error
       }
-      return next;
-    });
-  }, []);
+      pushProfileSnapshotToCloud({ activeCropId: id }).catch(() => {});
+    },
+    [pushProfileSnapshotToCloud]
+  );
+
+  const handleChangeActiveSowDate = useCallback(
+    (dateStr: string) => {
+      setActiveCropSowDate(dateStr);
+      try {
+        window.localStorage.setItem('krishi_mitra_active_sow_date', dateStr);
+      } catch {
+        // Ignore storage error
+      }
+      pushProfileSnapshotToCloud({ activeCropSowDate: dateStr }).catch(() => {});
+    },
+    [pushProfileSnapshotToCloud]
+  );
+
+  const handleToggleStageComplete = useCallback(
+    (cropId: string, dayOffset: number) => {
+      setCompletedStageKeys((prev) => {
+        const key = `${cropId}:${dayOffset}`;
+        const next = { ...prev, [key]: !prev[key] };
+        try {
+          window.localStorage.setItem('krishi_mitra_completed_stages', JSON.stringify(next));
+        } catch {
+          // Ignore storage error
+        }
+        pushProfileSnapshotToCloud({ completedStageKeys: next }).catch(() => {});
+        return next;
+      });
+    },
+    [pushProfileSnapshotToCloud]
+  );
 
   const handleToggleDailyTask = useCallback((taskIdx: number) => {
     setCompletedDailyTasks((prev) => {
@@ -1153,6 +1512,9 @@ const KrishiAppContent: React.FC = () => {
   const handleToggleBookmark = async (tipId: string) => {
     const next = await toggleCropTipBookmark(tipId);
     setTips(next);
+    pushProfileSnapshotToCloud({
+      bookmarkedTipIds: next.filter((item) => item.bookmarked).map((item) => item.id),
+    }).catch(() => {});
   };
 
   const handleHeroBriefingAudio = () => {
@@ -1574,7 +1936,7 @@ const KrishiAppContent: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="mt-4 border-t border-zinc-100 pt-3.5">
+                    <div className="mt-4 space-y-2.5 border-t border-zinc-100 pt-3.5">
                       <button
                         type="button"
                         onClick={() => handleOpenCropDedicatedPage(activeCropItem.id)}
@@ -1588,6 +1950,42 @@ const KrishiAppContent: React.FC = () => {
                             : 'Open Full Crop Schedule & Advice'}
                         </span>
                         <ArrowRight className="h-4 w-4 shrink-0" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleSelectPage('profile')}
+                        className="flex w-full items-center justify-between rounded-xl border border-zinc-200 bg-[#F8F9F7] px-3.5 py-2 text-xs text-zinc-700 hover:border-[#2E7D32] hover:bg-[#EEF4EA]"
+                      >
+                        <span className="inline-flex items-center gap-1.5 font-medium">
+                          <Cloud className="h-3.5 w-3.5 text-[#2E7D32]" />
+                          <span>
+                            {firebaseUser
+                              ? lang === 'bn'
+                                ? `ক্লাউড সিঙ্ক চালু (${firebaseUser.displayName || farmerProfile.farmerName})`
+                                : lang === 'hi'
+                                ? `क्लाउड सिंक चालू (${firebaseUser.displayName || farmerProfile.farmerName})`
+                                : `Cloud Backup Active (${firebaseUser.displayName || farmerProfile.farmerName})`
+                              : lang === 'bn'
+                              ? 'গুগল লগইন করে খামারের ডেটা ক্লাউডে সেভ রাখুন'
+                              : lang === 'hi'
+                              ? 'Google लॉगिन से खेत का डेटा क्लाउड में सुरक्षित करें'
+                              : 'Sign in with Google to back up your farm data'}
+                          </span>
+                        </span>
+                        <span className="font-semibold text-[#2E7D32]">
+                          {firebaseUser
+                            ? lang === 'bn'
+                              ? 'প্রোফাইল'
+                              : lang === 'hi'
+                              ? 'प्रोफ़ाइल'
+                              : 'Profile'
+                            : lang === 'bn'
+                            ? 'লগইন →'
+                            : lang === 'hi'
+                            ? 'लॉगिन →'
+                            : 'Sign in →'}
+                        </span>
                       </button>
                     </div>
                   </div>
@@ -1790,6 +2188,18 @@ const KrishiAppContent: React.FC = () => {
               activeCropId={activeCropId}
               activeCropSowDate={activeCropSowDate}
               visitorStats={visitorStats}
+              farmerProfile={farmerProfile}
+              firebaseUser={firebaseUser}
+              isAuthReady={isAuthReady}
+              isSigningIn={isSigningIn}
+              authError={authError}
+              cloudSyncStatus={cloudSyncStatus}
+              lastCloudSyncAt={lastCloudSyncAt}
+              cloudError={cloudError}
+              onGoogleLogin={handleGoogleLogin}
+              onGoogleLogout={handleGoogleLogout}
+              onCloudSyncNow={handleCloudSyncNow}
+              onSaveFarmerProfile={handleSaveFarmerProfile}
               onChangeLanguage={handleLanguageChange}
               onTogglePush={handleTogglePush}
               onChangeAutoSyncInterval={handleChangeAutoSyncInterval}

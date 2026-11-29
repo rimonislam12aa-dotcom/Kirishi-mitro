@@ -1,0 +1,475 @@
+{
+  "entities": {
+    "FarmerCloudProfile": {
+      "title": "Farmer Cloud Profile",
+      "description": "Authenticated farmer identity, land configuration, preferences, and active crop tracking (strictly private per UID due to PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "farmerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "villageOrUnion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "farmArea": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "farmUnit": {
+          "type": "string",
+          "enum": ["bigha", "decimal", "acre"]
+        },
+        "activeCropId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "activeCropSowDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "language": {
+          "type": "string",
+          "enum": ["bn", "hi", "en"]
+        },
+        "bookmarkedTipIds": {
+          "type": "array",
+          "description": "Up to 40 bookmarked crop tip identifiers."
+        },
+        "completedStageKeys": {
+          "type": "array",
+          "description": "Up to 120 completed crop milestone keys."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "farmerName",
+        "phone",
+        "villageOrUnion",
+        "farmArea",
+        "farmUnit",
+        "activeCropId",
+        "activeCropSowDate",
+        "language",
+        "bookmarkedTipIds",
+        "completedStageKeys",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudDiagnosisRecord": {
+      "title": "Cloud Diagnosis Record",
+      "description": "Structured AI or offline agronomy disease diagnosis synced across devices without heavy base64 photo payloads.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["bn", "hi", "en"]
+        },
+        "cropName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "diseaseName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "scientificName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "pathogenType": {
+          "type": "string",
+          "enum": ["fungal", "bacterial", "viral", "pest", "deficiency", "healthy", "unclear"]
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["healthy", "low", "moderate", "high"]
+        },
+        "diseaseStage": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "spreadRisk": {
+          "type": "string",
+          "enum": ["low", "moderate", "high"]
+        },
+        "confidence": {
+          "type": "integer"
+        },
+        "rootCause": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "immediateAction": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "symptoms": {
+          "type": "array",
+          "description": "Up to 8 observed symptoms."
+        },
+        "organicTreatment": {
+          "type": "array",
+          "description": "Up to 8 organic treatment steps."
+        },
+        "chemicalTreatment": {
+          "type": "array",
+          "description": "Up to 8 chemical active steps."
+        },
+        "dosageAndSprayGuide": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "harvestWaitDays": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "differentialDiagnosis": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 600
+        },
+        "prevention": {
+          "type": "array",
+          "description": "Up to 8 preventive steps."
+        },
+        "audioSummary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1200
+        },
+        "clientCreatedAt": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "language",
+        "cropName",
+        "diseaseName",
+        "scientificName",
+        "pathogenType",
+        "severity",
+        "diseaseStage",
+        "spreadRisk",
+        "confidence",
+        "rootCause",
+        "immediateAction",
+        "symptoms",
+        "organicTreatment",
+        "chemicalTreatment",
+        "dosageAndSprayGuide",
+        "harvestWaitDays",
+        "differentialDiagnosis",
+        "prevention",
+        "audioSummary",
+        "clientCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudYieldPredictionRecord": {
+      "title": "Cloud Yield Prediction Record",
+      "description": "Multi-stage AI crop yield forecast synced across farmer devices.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["bn", "hi", "en"]
+        },
+        "cropName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "variety": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "landArea": {
+          "type": "number"
+        },
+        "landUnit": {
+          "type": "string",
+          "enum": ["bigha", "decimal", "acre", "hectare"]
+        },
+        "soilType": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "irrigationLevel": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "fertilizerRegime": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "districtName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "projectedYieldPerBighaKg": {
+          "type": "number"
+        },
+        "projectedTotalYieldKg": {
+          "type": "number"
+        },
+        "projectedYieldMinKg": {
+          "type": "number"
+        },
+        "projectedYieldMaxKg": {
+          "type": "number"
+        },
+        "yieldGrade": {
+          "type": "string",
+          "enum": ["bumper", "above_average", "average", "below_average", "at_risk"]
+        },
+        "confidencePercent": {
+          "type": "integer"
+        },
+        "estimatedHarvestWindow": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "weatherImpactSummary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 800
+        },
+        "yieldDrivers": {
+          "type": "array",
+          "description": "Up to 6 positive yield drivers."
+        },
+        "yieldBottlenecks": {
+          "type": "array",
+          "description": "Up to 6 yield limiting factors."
+        },
+        "boosterActionPlan": {
+          "type": "array",
+          "description": "Up to 6 recommended yield booster steps."
+        },
+        "audioSummary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1200
+        },
+        "clientCreatedAt": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "language",
+        "cropName",
+        "variety",
+        "landArea",
+        "landUnit",
+        "soilType",
+        "irrigationLevel",
+        "fertilizerRegime",
+        "districtName",
+        "projectedYieldPerBighaKg",
+        "projectedTotalYieldKg",
+        "projectedYieldMinKg",
+        "projectedYieldMaxKg",
+        "yieldGrade",
+        "confidencePercent",
+        "estimatedHarvestWindow",
+        "weatherImpactSummary",
+        "yieldDrivers",
+        "yieldBottlenecks",
+        "boosterActionPlan",
+        "audioSummary",
+        "clientCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommunityPestSighting": {
+      "title": "Community Pest Sighting",
+      "description": "Regional pest field observation reported by a verified farmer (strictly non-PII).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reporterId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reporterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "districtName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "cropName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "pestName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["early", "moderate", "severe"]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["regional"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "reporterId",
+        "reporterName",
+        "districtName",
+        "cropName",
+        "pestName",
+        "severity",
+        "note",
+        "visibility",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/FarmerCloudProfile" },
+      "description": "Private farmer account profile, preferences, active crop schedule, bookmarks, and PII strictly restricted to owner UID."
+    },
+    "/users/{userId}/diagnoses/{diagnosisId}": {
+      "schema": { "$ref": "#/entities/CloudDiagnosisRecord" },
+      "description": "Private crop disease diagnosis history owned by userId."
+    },
+    "/users/{userId}/yieldPredictions/{predictionId}": {
+      "schema": { "$ref": "#/entities/CloudYieldPredictionRecord" },
+      "description": "Private harvest yield prediction records owned by userId."
+    },
+    "/pestSightings/{sightingId}": {
+      "schema": { "$ref": "#/entities/CommunityPestSighting" },
+      "description": "Authenticated farmer regional pest radar reports (no PII)."
+    }
+  }
+}
