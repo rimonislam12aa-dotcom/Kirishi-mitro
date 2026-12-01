@@ -4,11 +4,15 @@ import {
   CalendarDays,
   Camera,
   ChevronRight,
+  CloudSun,
+  Mic,
   Radar,
-  ShieldCheck,
   Sprout,
+  Volume2,
 } from 'lucide-react';
+import { useAudioPlayer } from '../context/AudioPlayerContext';
 import { CROP_SUB_ROUTE_CATALOG, CROP_SUB_ROUTE_MAP, getRouteHref } from '../lib/appRouter';
+import { AGRI_DOMAIN_COLORS, SUB_ROUTE_DOMAIN_MAP } from '../lib/domainColors';
 import { AppLanguage, AppPageTab, CropFeatureRouteId } from '../types/agri';
 
 interface CropSubPageShellProps {
@@ -19,15 +23,24 @@ interface CropSubPageShellProps {
   onBack: () => void;
   onNavigateParent: (parent: AppPageTab) => void;
   onSwitchSubRoute: (routeId: CropFeatureRouteId) => void;
+  onOpenVoiceModal?: () => void;
   children: React.ReactNode;
 }
 
-const ROUTE_ICONS: Record<CropFeatureRouteId, React.ReactNode> = {
+const ROUTE_ICONS_SMALL: Record<CropFeatureRouteId, React.ReactNode> = {
   'cultivation-tips': <Sprout className="h-4 w-4 shrink-0" />,
   'crop-calendar': <CalendarDays className="h-4 w-4 shrink-0" />,
   'disease-scanner': <Camera className="h-4 w-4 shrink-0" />,
   'yield-pest-radar': <Radar className="h-4 w-4 shrink-0" />,
-  'field-assistant': <ShieldCheck className="h-4 w-4 shrink-0" />,
+  'field-assistant': <CloudSun className="h-4 w-4 shrink-0" />,
+};
+
+const ROUTE_ICONS_LARGE: Record<CropFeatureRouteId, React.ReactNode> = {
+  'cultivation-tips': <Sprout className="h-7 w-7 shrink-0" />,
+  'crop-calendar': <CalendarDays className="h-7 w-7 shrink-0" />,
+  'disease-scanner': <Camera className="h-7 w-7 shrink-0" />,
+  'yield-pest-radar': <Radar className="h-7 w-7 shrink-0" />,
+  'field-assistant': <CloudSun className="h-7 w-7 shrink-0" />,
 };
 
 export const CropSubPageShell: React.FC<CropSubPageShellProps> = ({
@@ -38,9 +51,13 @@ export const CropSubPageShell: React.FC<CropSubPageShellProps> = ({
   onBack,
   onNavigateParent,
   onSwitchSubRoute,
+  onOpenVoiceModal,
   children,
 }) => {
+  const { playTrack } = useAudioPlayer();
   const currentMeta = CROP_SUB_ROUTE_MAP[activeSubRoute];
+  const domainTheme = AGRI_DOMAIN_COLORS[SUB_ROUTE_DOMAIN_MAP[activeSubRoute]];
+  const voiceTheme = AGRI_DOMAIN_COLORS.voice;
 
   const homeLabel = lang === 'bn' ? 'হোম' : lang === 'hi' ? 'होम' : 'Home';
   const cropsHubLabel =
@@ -61,6 +78,22 @@ export const CropSubPageShell: React.FC<CropSubPageShellProps> = ({
       ? `${backTargetLabel} पर लौटें`
       : `Back to ${backTargetLabel}`;
 
+  const handleListenPageGuide = () => {
+    const guideText =
+      lang === 'bn'
+        ? `${currentMeta.title.bn}। ${currentMeta.subtitle.bn}`
+        : lang === 'hi'
+        ? `${currentMeta.title.hi}। ${currentMeta.subtitle.hi}`
+        : `${currentMeta.title.en}. ${currentMeta.subtitle.en}`;
+    playTrack({
+      id: `subpage-guide-${activeSubRoute}-${lang}`,
+      title: currentMeta.title[lang],
+      subtitle: domainTheme.label[lang],
+      text: guideText,
+      language: lang,
+    });
+  };
+
   return (
     <div>
       <section className="border-b border-zinc-200 bg-white py-5 sm:py-6">
@@ -71,7 +104,7 @@ export const CropSubPageShell: React.FC<CropSubPageShellProps> = ({
               <button
                 type="button"
                 onClick={onBack}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-zinc-300 bg-[#F8F9F7] px-3.5 py-2 text-xs sm:text-sm font-semibold text-zinc-800 transition-colors hover:border-[#2E7D32] hover:bg-[#EEF4EA] hover:text-[#255D28] whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-zinc-300 bg-[#F8F9F7] px-3.5 py-2 text-xs sm:text-sm font-semibold text-zinc-800 transition-colors hover:border-[#2E7D32] hover:bg-[#EEF4EA] hover:text-[#255D28] whitespace-nowrap shrink-0"
               >
                 <ArrowLeft className="h-4 w-4 shrink-0" />
                 <span>{backButtonText}</span>
@@ -103,31 +136,70 @@ export const CropSubPageShell: React.FC<CropSubPageShellProps> = ({
                   {cropsHubLabel}
                 </a>
                 <ChevronRight className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
-                <span className="font-semibold text-[#255D28] whitespace-nowrap">
+                <span className={`font-semibold whitespace-nowrap ${domainTheme.iconTextClass}`}>
                   {currentMeta.title[lang]}
                 </span>
               </nav>
             </div>
 
             <div className="flex items-center text-xs text-zinc-600 font-mono-tabular">
-              <span className="font-semibold text-[#2E7D32]">{contextMetric}</span>
+              <span className={`font-semibold ${domainTheme.iconTextClass}`}>{contextMetric}</span>
             </div>
           </div>
 
-          {/* চাইল্ড সাব-পেজ শিরোনাম ও সংক্ষিপ্ত বিবরণ */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <div className="flex items-start gap-3.5">
-              <div className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EEF4EA] text-[#2E7D32]">
-                {ROUTE_ICONS[activeSubRoute]}
+          {/* চাইল্ড সাব-পেজ শিরোনাম, বড় রঙিন আইকন ও অডিও গাইড বাটন */}
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-start gap-4">
+              <div
+                className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${domainTheme.iconBgClass} ${domainTheme.iconTextClass}`}
+              >
+                {ROUTE_ICONS_LARGE[activeSubRoute]}
               </div>
               <div>
-                <h1 className="text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl text-balance">
+                <p className={`text-xs font-bold uppercase tracking-wide ${domainTheme.iconTextClass}`}>
+                  {domainTheme.label[lang]}
+                </p>
+                <h1 className="mt-0.5 text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl text-balance">
                   {currentMeta.title[lang]}
                 </h1>
                 <p className="mt-1 max-w-2xl text-xs sm:text-sm leading-relaxed text-zinc-600">
                   {currentMeta.subtitle[lang]}
                 </p>
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleListenPageGuide}
+                className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border ${voiceTheme.borderTintClass} ${voiceTheme.surfaceTintClass} px-4 py-2 text-xs sm:text-sm font-semibold ${voiceTheme.iconTextClass} hover:bg-white whitespace-nowrap`}
+              >
+                <Volume2 className="h-4 w-4 shrink-0" />
+                <span>
+                  {lang === 'bn'
+                    ? 'গাইড শুনুন'
+                    : lang === 'hi'
+                    ? 'गाइड सुनें'
+                    : 'Listen Guide'}
+                </span>
+              </button>
+
+              {onOpenVoiceModal && (
+                <button
+                  type="button"
+                  onClick={onOpenVoiceModal}
+                  className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl ${voiceTheme.buttonBgClass} ${voiceTheme.buttonHoverClass} px-4 py-2 text-xs sm:text-sm font-semibold text-white whitespace-nowrap`}
+                >
+                  <Mic className="h-4 w-4 shrink-0" />
+                  <span>
+                    {lang === 'bn'
+                      ? 'ভয়েস কমান্ড'
+                      : lang === 'hi'
+                      ? 'वॉयस कमांड'
+                      : 'Voice Command'}
+                  </span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -145,6 +217,7 @@ export const CropSubPageShell: React.FC<CropSubPageShellProps> = ({
           >
             {CROP_SUB_ROUTE_CATALOG.map((item) => {
               const isActive = item.id === activeSubRoute;
+              const itemTheme = AGRI_DOMAIN_COLORS[SUB_ROUTE_DOMAIN_MAP[item.id]];
               return (
                 <a
                   key={item.id}
@@ -156,13 +229,13 @@ export const CropSubPageShell: React.FC<CropSubPageShellProps> = ({
                     }
                   }}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     isActive
-                      ? 'border-[#2E7D32] bg-[#2E7D32] text-white'
-                      : 'border-zinc-200 bg-[#F8F9F7] text-zinc-700 hover:border-[#2E7D32] hover:bg-[#EEF4EA] hover:text-[#255D28]'
+                      ? `${itemTheme.buttonBgClass} border-transparent text-white`
+                      : `border-zinc-200 bg-[#F8F9F7] text-zinc-700 hover:${itemTheme.surfaceTintClass}`
                   }`}
                 >
-                  {ROUTE_ICONS[item.id]}
+                  {ROUTE_ICONS_SMALL[item.id]}
                   <span>{item.title[lang]}</span>
                 </a>
               );

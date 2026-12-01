@@ -37,6 +37,8 @@ import {
   VisitorStats,
   WeatherCacheRecord,
 } from '../types/agri';
+import { FarmerGamificationSnapshot } from '../lib/gamification';
+import { FarmerGamificationCard } from './FarmerGamificationCard';
 import { PWAInstallButton } from './PWAInstallButton';
 import { QrCodeDisplay } from './QrCodeDisplay';
 
@@ -56,6 +58,7 @@ interface FarmerProfileSectionProps {
   activeCropSowDate: string;
   visitorStats: VisitorStats | null;
   farmerProfile: FarmerProfileData;
+  gamificationSnapshot: FarmerGamificationSnapshot;
   firebaseUser: FirebaseUser | null;
   isAuthReady: boolean;
   isSigningIn: boolean;
@@ -94,6 +97,7 @@ export const FarmerProfileSection: React.FC<FarmerProfileSectionProps> = ({
   activeCropSowDate,
   visitorStats,
   farmerProfile,
+  gamificationSnapshot,
   firebaseUser,
   isAuthReady,
   isSigningIn,
@@ -535,6 +539,13 @@ export const FarmerProfileSection: React.FC<FarmerProfileSectionProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Farmer Points, Level & 7 Agricultural Badges Board */}
+        <FarmerGamificationCard
+          lang={lang}
+          snapshot={gamificationSnapshot}
+          variant="full"
+        />
 
         {/* 2-Column Main Profile Grid */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">

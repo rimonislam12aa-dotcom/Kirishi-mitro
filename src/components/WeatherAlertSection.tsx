@@ -183,11 +183,23 @@ export const WeatherAlertSection: React.FC<WeatherAlertSectionProps> = ({
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Section Header + Location Controls */}
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl">
-            <h2 className="text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl text-balance">
-              {t.weather.sectionTitle}
-            </h2>
-            <p className="mt-2 text-sm sm:text-base text-stone-600">{t.weather.sectionSubtitle}</p>
+          <div className="flex items-start gap-4 max-w-2xl">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#E0F2FE] text-[#075985]">
+              <CloudRain className="h-7 w-7" />
+            </div>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wide text-[#075985]">
+                {lang === 'bn'
+                  ? 'নীল কোড · আবহাওয়া ও পানি'
+                  : lang === 'hi'
+                  ? 'नीला कोड · मौसम और पानी'
+                  : 'Blue Zone · Weather & Water'}
+              </p>
+              <h2 className="mt-0.5 text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl text-balance">
+                {t.weather.sectionTitle}
+              </h2>
+              <p className="mt-1.5 text-sm sm:text-base text-stone-600">{t.weather.sectionSubtitle}</p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -195,7 +207,7 @@ export const WeatherAlertSection: React.FC<WeatherAlertSectionProps> = ({
               type="button"
               onClick={handleDetectGps}
               disabled={isDetectingGps}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#2E7D32] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#256628] disabled:opacity-60 whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0369A1] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#075985] disabled:opacity-60 whitespace-nowrap shrink-0"
             >
               <Compass className={`h-4 w-4 ${isDetectingGps ? 'animate-spin' : ''}`} />
               {isDetectingGps ? t.weather.detectingGps : t.weather.detectGps}
@@ -208,7 +220,7 @@ export const WeatherAlertSection: React.FC<WeatherAlertSectionProps> = ({
               id="district-select"
               onChange={(e) => handleSelectDistrict(e.target.value)}
               defaultValue=""
-              className="min-h-[44px] w-full sm:w-auto rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-800 focus:border-[#2E7D32] focus:outline-none"
+              className="min-h-[44px] w-full sm:w-auto rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-800 focus:border-[#0369A1] focus:outline-none"
             >
               <option value="" disabled>
                 {t.weather.selectDistrict}
@@ -224,9 +236,9 @@ export const WeatherAlertSection: React.FC<WeatherAlertSectionProps> = ({
               type="button"
               onClick={handleListenWeather}
               disabled={!weather}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-zinc-300 bg-[#F4F5F2] px-4 py-2 text-sm font-semibold text-zinc-800 transition-colors hover:bg-zinc-200/70 disabled:opacity-50 whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#0F766E]/30 bg-[#F0FDFA] px-4 py-2 text-sm font-semibold text-[#115E59] transition-colors hover:bg-[#CCFBF1]/60 disabled:opacity-50 whitespace-nowrap shrink-0"
             >
-              <Volume2 className="h-4 w-4 text-[#2E7D32]" />
+              <Volume2 className="h-4 w-4 shrink-0" />
               {t.weather.listenWeather}
             </button>
           </div>

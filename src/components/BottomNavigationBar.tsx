@@ -25,7 +25,7 @@ export const BottomNavigationBar: React.FC<BottomNavigationBarProps> = ({
       id: 'home',
       label: t.nav.home,
       renderIcon: (active) => (
-        <Home className="h-5 w-5 shrink-0" strokeWidth={active ? 2.4 : 1.85} />
+        <Home className="h-6 w-6 shrink-0" strokeWidth={active ? 2.4 : 1.9} />
       ),
     },
     {
@@ -37,14 +37,14 @@ export const BottomNavigationBar: React.FC<BottomNavigationBarProps> = ({
           ? 'फसल सलाह'
           : 'Crop Advisory',
       renderIcon: (active) => (
-        <Sprout className="h-5 w-5 shrink-0" strokeWidth={active ? 2.4 : 1.85} />
+        <Sprout className="h-6 w-6 shrink-0" strokeWidth={active ? 2.4 : 1.9} />
       ),
     },
     {
       id: 'profile',
       label: lang === 'bn' ? 'প্রোফাইল' : lang === 'hi' ? 'प्रोफ़ाइल' : 'Profile',
       renderIcon: (active) => (
-        <User className="h-5 w-5 shrink-0" strokeWidth={active ? 2.4 : 1.85} />
+        <User className="h-6 w-6 shrink-0" strokeWidth={active ? 2.4 : 1.9} />
       ),
     },
   ];
@@ -81,7 +81,7 @@ export const BottomNavigationBar: React.FC<BottomNavigationBarProps> = ({
                   : 'text-zinc-600 hover:bg-zinc-50/90 hover:text-zinc-900'
               }`}
             >
-              {/* Top active bar indicator (FarmRise-style clean accent strip) */}
+              {/* Top active bar indicator */}
               <span
                 aria-hidden="true"
                 className={`absolute top-0 h-[3px] w-12 rounded-b-full transition-opacity duration-150 ${
@@ -90,9 +90,9 @@ export const BottomNavigationBar: React.FC<BottomNavigationBarProps> = ({
               />
 
               <span
-                className={`flex h-7 w-12 items-center justify-center rounded-xl transition-colors duration-150 ${
+                className={`flex h-8 w-12 items-center justify-center rounded-xl transition-colors duration-150 ${
                   isActive
-                    ? 'bg-[#EEF4EA] text-[#2E7D32]'
+                    ? 'bg-[#E8F5E9] text-[#1B5E20]'
                     : 'text-zinc-500 group-hover:text-zinc-800'
                 }`}
               >

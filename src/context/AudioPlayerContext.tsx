@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { incrementAudioGuideEngagement } from '../lib/gamification';
 import { getCachedAudio, saveCachedAudio } from '../lib/offlineDb';
 import { AppLanguage, AudioTrack } from '../types/agri';
 
@@ -167,6 +168,10 @@ export const AudioPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setProgress(0);
       setDuration(0);
       setIsLoading(true);
+      incrementAudioGuideEngagement();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('krishi-engagement-updated'));
+      }
 
       const cacheKey = hashTrackKey(track);
 
