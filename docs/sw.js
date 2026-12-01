@@ -87,7 +87,7 @@ define(['./workbox-957bde9c'], (function (workbox) { 'use strict';
     "revision": "49bfbb394f0fe8f80bebcc6a5ef38d8d"
   }, {
     "url": "index.html",
-    "revision": "44e7fc9f8825a7fe4b8e77a684cca21f"
+    "revision": "d5b9a07df0917623daeb5e730f4a1299"
   }, {
     "url": "icon.svg",
     "revision": "6f5862cda0c04b3401bf6aae096cb7dd"
@@ -122,10 +122,10 @@ define(['./workbox-957bde9c'], (function (workbox) { 'use strict';
     "url": "assets/lucide-icons-BFHKTJnv.js",
     "revision": null
   }, {
-    "url": "assets/index-xRJxlUsX.js",
+    "url": "assets/index-D56pRSt_.js",
     "revision": null
   }, {
-    "url": "assets/index-CRSLk6IY.css",
+    "url": "assets/index-B-KVZ7f3.css",
     "revision": null
   }, {
     "url": "assets/hero_farmland_dawn_1795261297830-Bl3SH4kv.jpg",
@@ -140,28 +140,28 @@ define(['./workbox-957bde9c'], (function (workbox) { 'use strict';
     "url": "assets/crop_potato_harvest_1795261297721-BkBA18R6.jpg",
     "revision": null
   }, {
-    "url": "assets/catalog-data-BSDey0fg.js",
+    "url": "assets/catalog-data-DfeWNKzD.js",
     "revision": null
   }, {
-    "url": "assets/YieldAndPestIntelligenceSection-BtAHAg8o.js",
+    "url": "assets/YieldAndPestIntelligenceSection-DKaFYvcr.js",
     "revision": null
   }, {
-    "url": "assets/OfflineSyncDrawer-CurpvGdU.js",
+    "url": "assets/OfflineSyncDrawer-D2vg0Vu2.js",
     "revision": null
   }, {
-    "url": "assets/FarmerProfileSection-IsP-E0os.js",
+    "url": "assets/FarmerProfileSection-DkbDxx-0.js",
     "revision": null
   }, {
-    "url": "assets/DiseaseScannerSection-C38YwZyY.js",
+    "url": "assets/DiseaseScannerSection-BI0l3t8I.js",
     "revision": null
   }, {
-    "url": "assets/CropTipsSection-FKfr3kni.js",
+    "url": "assets/CropTipsSection-BJEwgOUi.js",
     "revision": null
   }, {
-    "url": "assets/CropCalendarSection-8yGWLTJ5.js",
+    "url": "assets/CropCalendarSection-BJvSWoqQ.js",
     "revision": null
   }, {
-    "url": "assets/AgroServiceHubSection-DBnSVNac.js",
+    "url": "assets/AgroServiceHubSection-CaPFLmMj.js",
     "revision": null
   }, {
     "url": "apple-touch-icon.png",

@@ -5,7 +5,7 @@ import {
   Camera,
   CloudSun,
   Compass,
-  ListChecks,
+  FlaskConical,
   Mic,
   MicOff,
   PhoneCall,
@@ -63,7 +63,7 @@ interface VoiceAssistantModalProps {
 
 const QUICK_ICON_MAP: Record<Exclude<VoiceCommandIntent, 'unknown'>, React.ReactNode> = {
   'read-weather': <CloudSun className="h-6 w-6" />,
-  'read-tasks': <ListChecks className="h-6 w-6" />,
+  'read-fertilizer': <FlaskConical className="h-6 w-6" />,
   'read-crop': <Sprout className="h-6 w-6" />,
   'read-points': <Award className="h-6 w-6" />,
   'open-scanner': <Camera className="h-6 w-6" />,

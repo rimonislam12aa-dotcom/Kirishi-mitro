@@ -452,8 +452,20 @@ async function startServer() {
               typeof weatherContext.districtName === 'string' ? `Location: ${weatherContext.districtName}` : '',
               typeof weatherContext.temperature === 'number' ? `Temp: ${weatherContext.temperature}°C` : '',
               typeof weatherContext.humidity === 'number' ? `Humidity: ${weatherContext.humidity}%` : '',
+              typeof weatherContext.windSpeed === 'number'
+                ? `Wind Speed: ${weatherContext.windSpeed} km/h`
+                : '',
+              typeof weatherContext.windGusts === 'number'
+                ? `Wind Gusts: ${weatherContext.windGusts} km/h`
+                : '',
               typeof weatherContext.precipitation === 'number'
-                ? `Rain: ${weatherContext.precipitation}mm`
+                ? `Current Rain: ${weatherContext.precipitation}mm`
+                : '',
+              typeof weatherContext.rain48hMm === 'number'
+                ? `48h Forecast Rain: ${weatherContext.rain48hMm}mm`
+                : '',
+              typeof weatherContext.maxRainProb === 'number'
+                ? `Max Rain Probability: ${weatherContext.maxRainProb}%`
                 : '',
             ]
               .filter(Boolean)
@@ -473,28 +485,31 @@ async function startServer() {
 জটিল তথ্য পরিহার করে ছোট ছোট অনুচ্ছেদে ও বুলেট পয়েন্টে তথ্য দাও এবং প্রতিটি পরামর্শের সাথে প্রাসঙ্গিক আইকন বা দৃশ্যমান নির্দেশনার (যেমন পাতার দাগ, কিনারা, পোকা বা শিকড়ের রং) উল্লেখ করো।
 কোনোরূপ বাজারদরের তথ্য ছাড়া সম্পূর্ণ তথ্য ${languageLabel} স্থানীয় সহজ ও আকর্ষণীয় করে উপস্থাপন করো।
 Examine visual evidence carefully: lesion margins, concentric rings, water-soaked spots, chlorosis patterns (interveinal vs uniform yellowing), powdery spores, rust pustules, insect frass/chewing, or wilting.
-Factor in crop context and local weather (high humidity favors fungal/bacterial blights; dry heat favors mites/thrips/moisture stress).
+Factor in crop context and live local weather (high humidity favors fungal/bacterial blights; dry heat favors mites/thrips/moisture stress).
+CRITICAL RULE FOR CHEMICAL TREATMENT & SPRAY ADVICE:
+- chemicalTreatment and dosageAndSprayGuide are strictly for chemical PESTICIDE/FUNGICIDE/BACTERICIDE/MITICIDE spraying (রাসায়নিক বিষ/বালাইনাশক ছিটানো)—NEVER recommend chemical or soil fertilizers (ইউরিয়া/টিএসপি/এমওপি/রাসায়নিক সার) here! (If the plant is healthy, clearly state no chemical pesticide spray is required).
+- Always evaluate the provided LIVE WEATHER (rain/rain probability, wind speed, temperature, humidity) inside dosageAndSprayGuide: advise delaying spraying if rain/rainProb >= 65% or wind >= 15 km/h; warn against midday spraying if temp >= 32°C (advise morning 6–8 AM or after 4 PM); suggest adding a spreader-sticker if humidity >= 85%; otherwise confirm safe spray timing with exact g/ml per 1L water and 16L tank dosage + PPE safety.
 Respond strictly in valid JSON following the schema.
 If the photo is blurry, too dark, or does not show a plant, set pathogenType to "unclear", severity to "low", confidence to 15-30, and clearly explain what clearer close-up photo is needed.`;
 
-      const promptText = `Analyze this crop/plant image carefully and provide a complete, accurate diagnostic report and treatment plan.
+      const promptText = `Analyze this crop/plant image carefully and provide a complete, accurate diagnostic report and live-weather chemical pesticide spray plan.
 Context provided by farmer:
 ${safeHint ? `- Crop name: ${safeHint}` : '- Crop name: Not specified (identify from photo if possible)'}
 ${safePart ? `- Affected part: ${safePart}` : ''}
 ${safeStage ? `- Plant growth stage: ${safeStage}` : ''}
 ${safeTags.length > 0 ? `- Farmer observed symptoms: ${safeTags.join(', ')}` : ''}
-${weatherSummary ? `- Local weather conditions: ${weatherSummary}` : ''}
+${weatherSummary ? `- Live local weather telemetry: ${weatherSummary}` : ''}
 
 Requirements:
 1. Identify pathogenType accurately ('fungal' | 'bacterial' | 'viral' | 'pest' | 'deficiency' | 'healthy' | 'unclear').
 2. Give a calibrated confidence percentage (0-100) and diseaseStage + spreadRisk ('low' | 'moderate' | 'high').
 3. Explain rootCause in plain language (including weather/soil trigger).
 4. Give immediateAction for the next 24 hours so the farmer knows what to do right away.
-5. List 3-5 visible symptoms, 3 practical organic/home remedies with water proportions, and 2-3 recommended chemical active ingredients (generic chemical names common in South Asia).
-6. In dosageAndSprayGuide, specify exact mixing amount per 1 liter of water and per 16-liter knapsack tank/bigha, best time of day to spray, and safety gear note.
+5. List 3-5 visible symptoms, 3 practical organic/home remedies with water proportions, and 2-3 targeted chemical pesticide/fungicide/miticide active ingredients (generic names common in South Asia; NEVER fertilizers).
+6. In dosageAndSprayGuide, specify exact mixing amount per 1 liter of water and per 16-liter knapsack tank PLUS explicit live-weather spray go/caution/delay timing based on wind speed, rain risk, humidity, and temperature from telemetry above, plus PPE gear note.
 7. In harvestWaitDays, mention safe pre-harvest interval (PHI) after spraying.
 8. In differentialDiagnosis, briefly tell the farmer how to distinguish this issue from one similar-looking problem.
-9. Make audioSummary 3 clear spoken sentences covering the diagnosis, immediate action, and key treatment dosage.`;
+9. Make audioSummary 3 clear spoken sentences covering the diagnosis, immediate action, and live-weather pesticide spray timing/dosage.`;
 
       const diagnosisSchema = {
         type: Type.OBJECT,
@@ -525,11 +540,11 @@ Requirements:
           chemicalTreatment: {
             type: Type.ARRAY,
             items: { type: Type.STRING },
-            description: '2 to 3 targeted active ingredient recommendations safe for smallholder farmers',
+            description: '2 to 3 targeted chemical pesticide/fungicide/bactericide/miticide active ingredients (never fertilizers)',
           },
           dosageAndSprayGuide: {
             type: Type.STRING,
-            description: 'Exact dosage per liter/16L tank, spray timing (morning/late afternoon), and spray safety note',
+            description: 'Exact chemical pesticide dosage per 1L/16L tank PLUS live-weather spray timing decision (wind drift, rain wash-off, heat caution, or safe window) & PPE safety',
           },
           harvestWaitDays: {
             type: Type.STRING,
@@ -546,7 +561,7 @@ Requirements:
           },
           audioSummary: {
             type: Type.STRING,
-            description: '3 concise, natural spoken sentences summarizing diagnosis, urgent action, and treatment',
+            description: '3 concise, natural spoken sentences summarizing diagnosis, urgent action, and weather-aware pesticide spray advice',
           },
         },
         required: [
@@ -1635,6 +1650,188 @@ ${weatherSummary ? `- এলাকার আবহাওয়া: ${weatherSummary
         diseaseSectionTitle: String(parsed.diseaseSectionTitle || defaultDiseaseTitle).trim(),
         diseaseSummary: String(parsed.diseaseSummary || '').trim(),
         diseaseBullets: normalizeBullets(parsed.diseaseBullets, 'bug'),
+        audioSummary: String(parsed.audioSummary || '').trim(),
+        generatedAt: new Date().toISOString(),
+        language: safeLang,
+        source: 'ai',
+      });
+    } catch (err: unknown) {
+      const message = formatFriendlyGeminiError(err, safeLang);
+      const rawMsg = err instanceof Error ? err.message : '';
+      const statusCode =
+        rawMsg.includes('429') || rawMsg.includes('RESOURCE_EXHAUSTED')
+          ? 429
+          : isTransientCapacityError(err)
+          ? 503
+          : 500;
+      res.status(statusCode).json({ error: message });
+    }
+  });
+
+  const ALLOWED_FERT_STATUSES = new Set(['safe', 'caution', 'delay']);
+
+  app.post('/api/fertilizer-plan', async (req, res) => {
+    let safeLang = 'bn';
+    try {
+      const {
+        cropId = 'cal-boro-rice',
+        cropName = '',
+        landArea = 1,
+        landUnit = 'bigha',
+        elapsedDays = 0,
+        language = 'bn',
+        weatherContext = null,
+        agroZoneName = '',
+        calculatedScheduleSummary = '',
+      } = req.body ?? {};
+
+      safeLang = typeof language === 'string' && ALLOWED_LANGS.has(language) ? language : 'bn';
+      const safeCropId = typeof cropId === 'string' ? cropId.trim().slice(0, 60) : 'cal-boro-rice';
+      const safeCropName = typeof cropName === 'string' ? cropName.trim().slice(0, 80) : '';
+      const safeZone = typeof agroZoneName === 'string' ? agroZoneName.trim().slice(0, 100) : '';
+      const safeSummary =
+        typeof calculatedScheduleSummary === 'string'
+          ? calculatedScheduleSummary.trim().slice(0, 800)
+          : '';
+
+      if (!safeCropName) {
+        res.status(400).json({ error: 'cropName is required.' });
+        return;
+      }
+
+      const wCtx =
+        weatherContext && typeof weatherContext === 'object'
+          ? (weatherContext as Record<string, unknown>)
+          : null;
+      const districtName =
+        typeof wCtx?.districtName === 'string' ? wCtx.districtName.trim() : 'বাংলাদেশ';
+      const weatherLines = wCtx
+        ? [
+            `জেলা: ${districtName}`,
+            typeof wCtx.lat === 'number' && typeof wCtx.lon === 'number'
+              ? `GPS: ${wCtx.lat.toFixed(3)}, ${wCtx.lon.toFixed(3)}`
+              : '',
+            typeof wCtx.temperature === 'number' ? `তাপমাত্রা: ${wCtx.temperature}°C` : '',
+            typeof wCtx.humidity === 'number' ? `আর্দ্রতা: ${wCtx.humidity}%` : '',
+            typeof wCtx.windSpeed === 'number' ? `বাতাস: ${wCtx.windSpeed} km/h` : '',
+            typeof wCtx.precipitation === 'number' ? `বর্তমান বৃষ্টি: ${wCtx.precipitation} mm` : '',
+            typeof wCtx.rain48hMm === 'number' ? `আগামী ৪৮ঘণ্টায় বৃষ্টি: ${wCtx.rain48hMm} mm` : '',
+            typeof wCtx.maxRainProb === 'number' ? `বৃষ্টির সম্ভাবনা: ${wCtx.maxRainProb}%` : '',
+          ]
+            .filter(Boolean)
+            .join(' | ')
+        : districtName;
+
+      const languageLabel =
+        safeLang === 'bn'
+          ? 'সহজ, প্রাণবন্ত স্থানীয় বাংলা ভাষায় (বাংলাদেশের গ্রামীণ কৃষকদের বোঝার মতো)'
+          : safeLang === 'hi'
+          ? 'सरल स्थानीय हिन्दी भाषा में'
+          : 'Simple, practical smallholder English';
+
+      const ai = getGeminiClient();
+
+      const systemInstruction = `তুমি বাংলাদেশের কৃষকদের জন্য তৈরি 'কৃষি মিত্র' অ্যাপের একজন কৃষি বিশেষজ্ঞ।
+ডিভাইসের জিপিএস অবস্থান, এলাকার মাটি এবং বর্তমান ও আগামী ৪৮ ঘণ্টার স্থানীয় আবহাওয়া অনুযায়ী প্রতিটি ফসলের জন্য জৈব ও রাসায়নিক সার প্রয়োগের নিখুঁত সময় ও সতর্কতা পরামর্শ দাও।
+জটিল তথ্য পরিহার করে ছোট ছোট ২–৩ বাক্যের সহজ অনুচ্ছেদে ও স্পষ্ট কর্মনির্দেশনায় লেখো।
+কোনোরূপ বাজারদরের তথ্য, সারের দাম বা টাকা-পয়সার হিসাব দেবে না।
+সব তথ্য ${languageLabel} উপস্থাপন করো এবং JSON স্কিমা অনুসরণ করো।`;
+
+      const promptText = `ফসল ও জিপিএস-আবহাওয়া তথ্য:
+- ফসল: ${safeCropName} (রোপণ/বপনের পর ${Number(elapsedDays) || 0} দিন)
+- জমির পরিমাণ: ${landArea} ${landUnit}
+- কৃষি পরিবেশ অঞ্চল: ${safeZone || 'বাংলাদেশ সমভূমি'}
+- জিপিএস ও স্থানীয় আবহাওয়া: ${weatherLines}
+${safeSummary ? `- নির্ধারিত BARC সারের হিসাব: ${safeSummary}` : ''}
+
+নির্দেশনা:
+1. weatherReadiness: অবশ্যই "safe", "caution" অথবা "delay" এর একটি হবে (বৃষ্টি বেশি থাকলে "delay", প্রখর রোদ/উচ্চ আর্দ্রতা/ঝোড়ো বাতাসে "caution", অনুকূল হলে "safe")।
+2. readinessHeadline: ১ লাইনে আজকের সার প্রয়োগের চূড়ান্ত সিদ্ধান্ত।
+3. weatherAdjustmentAdvice: বর্তমান তাপমাত্রা, আর্দ্রতা, বাতাস ও বৃষ্টি অনুযায়ী সার কখন ও কীভাবে দেবেন বা পেছাবেন তা ২টি সহজ বাক্যে।
+4. organicTip: জৈব সার (পচা গোবর / কেঁচো সার / খৈল) মাটির জো অবস্থায় মিশিয়ে দেওয়ার নির্দিষ্ট পরামর্শ।
+5. chemicalTip: ইউরিয়া, টিএসপি/ডিএপি, পটাশ, জিপসাম বা বোরন প্রয়োগের সময় ও কিস্তির কৌশল (যাতে অপচয় না হয়)।
+6. regionalSoilTip: এই জিপিএস অঞ্চলের মাটির ধরন অনুযায়ী ১–২ বাক্যের বিশেষ সার পরামর্শ।
+7. audioSummary: কৃষক শুনে সহজে বুঝতে পারেন এমন ২–৩ বাক্যের অডিও সারসংক্ষেপ।`;
+
+      const fertSchema = {
+        type: Type.OBJECT,
+        properties: {
+          weatherReadiness: { type: Type.STRING },
+          readinessHeadline: { type: Type.STRING },
+          weatherAdjustmentAdvice: { type: Type.STRING },
+          organicTip: { type: Type.STRING },
+          chemicalTip: { type: Type.STRING },
+          regionalSoilTip: { type: Type.STRING },
+          audioSummary: { type: Type.STRING },
+        },
+        required: [
+          'weatherReadiness',
+          'readinessHeadline',
+          'weatherAdjustmentAdvice',
+          'organicTip',
+          'chemicalTip',
+          'regionalSoilTip',
+          'audioSummary',
+        ],
+      };
+
+      const attempts: { model: string; level: ThinkingLevel; timeoutMs: number; delayAfterMs: number }[] = [
+        { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 18000, delayAfterMs: 350 },
+        { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 0 },
+      ];
+
+      let response;
+      let lastErr: unknown;
+
+      for (let idx = 0; idx < attempts.length; idx += 1) {
+        const attempt = attempts[idx];
+        try {
+          response = await Promise.race([
+            ai.models.generateContent({
+              model: attempt.model,
+              contents: [{ role: 'user', parts: [{ text: promptText }] }],
+              config: {
+                systemInstruction,
+                thinkingConfig: { thinkingLevel: attempt.level },
+                responseMimeType: 'application/json',
+                responseSchema: fertSchema,
+              },
+            }),
+            new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error('503_TIMEOUT: Model response timed out.')), attempt.timeoutMs)
+            ),
+          ]);
+          break;
+        } catch (err) {
+          lastErr = err;
+          const retryable =
+            isTransientCapacityError(err) ||
+            isModelFallbackError(err) ||
+            (err instanceof Error && err.message.includes('503_TIMEOUT'));
+          if (!retryable || idx === attempts.length - 1) {
+            throw err;
+          }
+          await sleep(attempt.delayAfterMs);
+        }
+      }
+
+      if (!response) {
+        throw lastErr ?? new Error('Failed to generate fertilizer plan.');
+      }
+
+      const parsed = safeParseDiagnosisJson(response.text ?? '{}');
+      const readinessRaw = String(parsed.weatherReadiness || '').trim().toLowerCase();
+      const weatherReadiness = ALLOWED_FERT_STATUSES.has(readinessRaw) ? readinessRaw : 'caution';
+
+      res.json({
+        cropId: safeCropId,
+        districtName,
+        weatherReadiness,
+        readinessHeadline: String(parsed.readinessHeadline || '').trim(),
+        weatherAdjustmentAdvice: String(parsed.weatherAdjustmentAdvice || '').trim(),
+        organicTip: String(parsed.organicTip || '').trim(),
+        chemicalTip: String(parsed.chemicalTip || '').trim(),
+        regionalSoilTip: String(parsed.regionalSoilTip || '').trim(),
         audioSummary: String(parsed.audioSummary || '').trim(),
         generatedAt: new Date().toISOString(),
         language: safeLang,

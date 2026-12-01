@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
   Camera,
   CheckCircle2,
   Clock,
+  CloudRain,
   Droplets,
   Eye,
   FlaskConical,
@@ -21,10 +22,12 @@ import {
   Sparkles,
   SprayCan,
   Sprout,
+  Thermometer,
   Trash2,
   Upload,
   VideoOff,
   Volume2,
+  Wind,
 } from 'lucide-react';
 import { useAudioPlayer } from '../context/AudioPlayerContext';
 import { useAuth } from '../context/AuthContext';
@@ -33,6 +36,7 @@ import { matchOfflineAgronomyDiagnosis } from '../catalog/offlineDiseaseMatcher'
 import { deleteDiagnosisFromCloud, syncDiagnosisToCloud } from '../lib/cloudSync';
 import { processPendingScanItem } from '../lib/offlineArchitecture';
 import { deleteDiagnosis, deletePendingScan, saveDiagnosis, savePendingScan } from '../lib/offlineDb';
+import { evaluateLivePesticideSprayAdvisory } from '../lib/weatherService';
 import {
   AppLanguage,
   DiseaseDiagnosis,
@@ -87,6 +91,11 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
   const [scanError, setScanError] = useState<string | null>(null);
   const [queueNotice, setQueueNotice] = useState<string | null>(null);
   const [activeResult, setActiveResult] = useState<DiseaseDiagnosis | null>(null);
+
+  const liveSprayAdvice = useMemo(
+    () => evaluateLivePesticideSprayAdvisory(weather, lang),
+    [weather, lang]
+  );
 
   const stopCamera = () => {
     if (streamRef.current) {
@@ -342,7 +351,17 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
             districtName: weather.location.districtName,
             temperature: weather.temperature,
             humidity: weather.humidity,
+            windSpeed: weather.windSpeed,
+            windGusts: weather.windGusts,
             precipitation: weather.precipitation,
+            rain48hMm:
+              Math.round(
+                weather.forecast.slice(0, 2).reduce((sum, d) => sum + (d.rainMm || 0), 0) * 10
+              ) / 10,
+            maxRainProb: Math.max(
+              0,
+              ...weather.forecast.slice(0, 2).map((d) => d.rainProb || 0)
+            ),
           }
         : null;
 
@@ -466,10 +485,12 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
   };
 
   const handleListenDiagnosis = (diag: DiseaseDiagnosis) => {
+    const isHealthyResult = diag.pathogenType === 'healthy' || diag.severity === 'healthy';
     const parts = [
       `${diag.cropName} — ${diag.diseaseName}.`,
       diag.audioSummary,
       diag.immediateAction ? `${t.scanner.urgentActionTitle}: ${diag.immediateAction}` : '',
+      !isHealthyResult ? liveSprayAdvice.audioSummary[lang] : '',
       diag.dosageAndSprayGuide ? `${t.scanner.dosageGuideTitle}: ${diag.dosageAndSprayGuide}` : '',
       diag.organicTreatment[0] ? `${t.scanner.organicTitle}: ${diag.organicTreatment[0]}` : '',
     ].filter(Boolean);
@@ -901,40 +922,100 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
                     </ul>
                   </div>
 
-                  <div className="rounded-lg border border-stone-200 p-4">
+                  <div className="rounded-lg border border-sky-200 bg-sky-50/25 p-4">
                     <h4 className="flex items-center gap-2 text-sm font-semibold text-stone-900">
                       <FlaskConical className="h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
                       <span>{t.scanner.chemicalTitle}</span>
                     </h4>
-                    <ul className="mt-2.5 space-y-2 text-sm text-stone-700">
-                      {activeResult.chemicalTreatment.map((item, idx) => (
-                        <li key={idx} className="flex items-start gap-2">
-                          <SprayCan className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
 
-                    {activeResult.dosageAndSprayGuide && (
-                      <div className="mt-3 border-t border-stone-200 pt-2.5">
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-900">
-                          <Droplets className="h-3.5 w-3.5 shrink-0" />
-                          <span>{t.scanner.dosageGuideTitle}</span>
+                    {activeResult.pathogenType === 'healthy' || activeResult.severity === 'healthy' ? (
+                      <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs sm:text-sm text-emerald-950">
+                        <div className="flex items-center gap-2 font-semibold">
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#2E7D32]" />
+                          <span>
+                            {lang === 'bn'
+                              ? 'গাছ সুস্থ — এই মুহূর্তে কোনো রাসায়নিক বিষ ছিটানোর প্রয়োজন নেই।'
+                              : lang === 'hi'
+                              ? 'पौधा स्वस्थ है — अभी किसी रासायनिक कीटनाशक छिड़काव की आवश्यकता नहीं है।'
+                              : 'Crop appears healthy — no chemical pesticide spraying is required.'}
+                          </span>
                         </div>
-                        <p className="mt-1 text-xs sm:text-sm leading-relaxed text-stone-700">
-                          {activeResult.dosageAndSprayGuide}
-                        </p>
                       </div>
-                    )}
+                    ) : (
+                      <>
+                        {/* Live Weather-Based Chemical Pesticide Spray Window Box */}
+                        <div
+                          className={`mt-3 rounded-lg border p-3 ${
+                            liveSprayAdvice.status === 'safe'
+                              ? 'border-emerald-200 bg-emerald-50/90 text-emerald-950'
+                              : liveSprayAdvice.status === 'delay'
+                              ? 'border-rose-200 bg-rose-50/90 text-rose-950'
+                              : 'border-amber-200 bg-amber-50/90 text-amber-950'
+                          }`}
+                        >
+                          <div className="flex items-start gap-2">
+                            {liveSprayAdvice.status === 'safe' ? (
+                              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#2E7D32]" />
+                            ) : liveSprayAdvice.metricsSummary.maxRainProb >= 65 ||
+                              liveSprayAdvice.metricsSummary.precipitation >= 0.4 ? (
+                              <CloudRain className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
+                            ) : liveSprayAdvice.metricsSummary.windSpeed >= 15 ? (
+                              <Wind className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
+                            ) : (
+                              <Thermometer className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                            )}
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <p className="text-xs sm:text-sm font-bold leading-snug">
+                                {liveSprayAdvice.headline[lang]}
+                              </p>
+                              <p className="font-mono-tabular text-[11px] font-medium opacity-85">
+                                {liveSprayAdvice.districtName} · {liveSprayAdvice.metricsSummary.temperature}°C ·{' '}
+                                {liveSprayAdvice.metricsSummary.windSpeed} km/h ·{' '}
+                                {liveSprayAdvice.metricsSummary.humidity}% RH ·{' '}
+                                {liveSprayAdvice.metricsSummary.maxRainProb}%{' '}
+                                {lang === 'bn' ? 'বৃষ্টি' : lang === 'hi' ? 'बारिश' : 'rain'}
+                              </p>
+                              <p className="text-xs font-semibold leading-snug">
+                                {liveSprayAdvice.windowText[lang]}
+                              </p>
+                              <p className="text-xs leading-relaxed opacity-95">
+                                {liveSprayAdvice.detailText[lang]}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
 
-                    {activeResult.harvestWaitDays && (
-                      <div className="mt-2.5 flex items-start gap-1.5 text-xs sm:text-sm text-stone-700">
-                        <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
-                        <span>
-                          <strong className="text-stone-900">{t.scanner.harvestWaitLabel}:</strong>{' '}
-                          {activeResult.harvestWaitDays}
-                        </span>
-                      </div>
+                        <ul className="mt-3 space-y-2 text-sm text-stone-700">
+                          {activeResult.chemicalTreatment.map((item, idx) => (
+                            <li key={idx} className="flex items-start gap-2">
+                              <SprayCan className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+
+                        {activeResult.dosageAndSprayGuide && (
+                          <div className="mt-3 border-t border-sky-200/80 pt-2.5">
+                            <div className="flex items-center gap-1.5 text-xs font-bold text-sky-950">
+                              <Droplets className="h-3.5 w-3.5 shrink-0 text-sky-700" />
+                              <span>{t.scanner.dosageGuideTitle}</span>
+                            </div>
+                            <p className="mt-1 text-xs sm:text-sm leading-relaxed text-stone-700">
+                              {activeResult.dosageAndSprayGuide}
+                            </p>
+                          </div>
+                        )}
+
+                        {activeResult.harvestWaitDays && (
+                          <div className="mt-2.5 flex items-start gap-1.5 text-xs sm:text-sm text-stone-700">
+                            <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
+                            <span>
+                              <strong className="text-stone-900">{t.scanner.harvestWaitLabel}:</strong>{' '}
+                              {activeResult.harvestWaitDays}
+                            </span>
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
 

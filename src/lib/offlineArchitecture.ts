@@ -126,7 +126,17 @@ export async function processPendingScanItem(
               districtName: weather.location.districtName,
               temperature: weather.temperature,
               humidity: weather.humidity,
+              windSpeed: weather.windSpeed,
+              windGusts: weather.windGusts,
               precipitation: weather.precipitation,
+              rain48hMm:
+                Math.round(
+                  weather.forecast.slice(0, 2).reduce((sum, d) => sum + (d.rainMm || 0), 0) * 10
+                ) / 10,
+              maxRainProb: Math.max(
+                0,
+                ...weather.forecast.slice(0, 2).map((d) => d.rainProb || 0)
+              ),
             }
           : null,
       }),

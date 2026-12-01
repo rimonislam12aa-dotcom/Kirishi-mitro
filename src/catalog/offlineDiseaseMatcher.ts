@@ -1,3 +1,4 @@
+import { evaluateLivePesticideSprayAdvisory } from '../lib/weatherService';
 import { AppLanguage, DiseaseDiagnosis, WeatherCacheRecord } from '../types/agri';
 
 interface MatchDiagnosisInput {
@@ -507,22 +508,22 @@ const AGRONOMY_PROFILES: AgronomyProfile[] = [
     },
     chemicalTreatment: {
       bn: [
-        'প্রতিরোধক হিসেবে ম্যানকোজেব ২ গ্রাম/লিটার অথবা কপার অক্সিক্লোরাইড ব্যবহার করা যায় (রোগ ছড়াতে থাকলে)।',
-        'হলুদ দাগ পুষ্টি ঘাটতিজনিত হলে এনপিকে (১৯:১৯:১৯) বা চিলেটেড জিংক-বোরন ফলিয়ার স্প্রে দিন।',
+        'ছত্রাকজনিত দাগ ছড়াতে থাকলে ম্যানকোজেব ৭৫% ডব্লিউপি অথবা কপার অক্সিক্লোরাইড স্প্রে করুন।',
+        'তীব্র সংক্রমণে অ্যাজোক্সিস্ট্রোবিন + ডাইফেনোকোনাজোল পর্যায়ক্রমে ব্যবহার করুন (৭–১০ দিন অন্তর)।',
       ],
       hi: [
-        'फफूंद बढ़ने पर मैनकोज़ेब (2 ग्राम/लीटर) का छिड़काव करें।',
-        'पोषक कमी होने पर घुलनशील NPK 19:19:19 या जिंक-बोरॉन छिड़कें।',
+        'फफूंद के धब्बे बढ़ने पर मैनकोज़ेब 75% WP या कॉपर ऑक्सीक्लोराइड का छिड़काव करें।',
+        'गंभीर संक्रमण में एज़ोक्सीस्ट्रोबिन + डाइफेनोकोनाज़ोल 7-10 दिन के अंतराल पर बदलकर छिड़कें।',
       ],
       en: [
-        'Preventive Mancozeb 75% WP (2 g/L) if spots actively spread.',
-        'Water-soluble NPK 19:19:19 + Zinc/Boron foliar feed if yellowing is uniform between veins.',
+        'Preventive Mancozeb 75% WP (2 g/L) or Copper Oxychloride if lesions actively spread.',
+        'Alternate with Azoxystrobin + Difenoconazole (1 ml/L) every 7–10 days for heavy spots.',
       ],
     },
     dosageAndSprayGuide: {
-      bn: 'প্রতি ১ লিটার পানিতে ২ গ্রাম ম্যানকোজেব বা ২ গ্রাম এনপিকে/মাইক্রোনিউট্রিয়েন্ট মিশিয়ে বিকেল ৩:৩০–৫:৩০টার মধ্যে স্প্রে করুন।',
-      hi: 'प्रति लीटर पानी में 2 ग्राम मैनकोज़ेब घोलकर शाम 3:30-5:30 के बीच छिड़काव करें।',
-      en: 'Mix 2 g per 1 L water (32 g per 16L tank) and spray strictly between 3:30–5:30 PM on calm air.',
+      bn: 'প্রতি ১ লিটার পানিতে ২ গ্রাম ম্যানকোজেব (১৬ লিটার ট্যাংকে ৩২ গ্রাম) ভালোভাবে মিশিয়ে পাতার উপর ও নিচে স্প্রে করুন। মুখে মাস্ক ও হাতে গ্লাভস পরুন।',
+      hi: 'प्रति लीटर पानी में 2 ग्राम मैनकोज़ेब (16 लीटर टंकी में 32 ग्राम) घोलकर पत्तियों के दोनों ओर छिड़काव करें। मास्क व दस्ताने जरूर पहनें।',
+      en: 'Mix 2 g Mancozeb per 1 L water (32 g per 16L tank); spray evenly across leaf undersides while wearing mask and gloves.',
     },
     harvestWaitDays: {
       bn: 'রাসায়নিক ছত্রাকনাশক দিলে ৭–১০ দিন পর সবজি বা ফল তুলুন।',
@@ -582,6 +583,8 @@ export function matchOfflineAgronomyDiagnosis({
   const chosen = matched ?? AGRONOMY_PROFILES[AGRONOMY_PROFILES.length - 1];
   const resolvedCropName = cropHint.trim() || chosen.cropName[lang];
 
+  const liveSpray = evaluateLivePesticideSprayAdvisory(weather, lang);
+
   // Adjust weather awareness into root cause if humidity/rain high
   let weatherAddon = '';
   if (weather) {
@@ -609,12 +612,19 @@ export function matchOfflineAgronomyDiagnosis({
       ? ' [स्थानीय कृषि लक्षण आधारित गाइड]'
       : ' [Local BARI/BRRI Field Guide Match]';
 
+  const weatherAwareDosage =
+    lang === 'bn'
+      ? `${chosen.dosageAndSprayGuide.bn} লাইভ আবহাওয়া পরামর্শ (${liveSpray.districtName}): ${liveSpray.headline.bn} — ${liveSpray.detailText.bn}`
+      : lang === 'hi'
+      ? `${chosen.dosageAndSprayGuide.hi} लाइव मौसम सलाह (${liveSpray.districtName}): ${liveSpray.headline.hi} — ${liveSpray.detailText.hi}`
+      : `${chosen.dosageAndSprayGuide.en} Live Weather Spray Guidance (${liveSpray.districtName}): ${liveSpray.headline.en} — ${liveSpray.detailText.en}`;
+
   const summary =
     lang === 'bn'
-      ? `${resolvedCropName}-এ সম্ভাব্য সমস্যা: ${chosen.diseaseName.bn}। জরুরি করণীয়: ${chosen.immediateAction.bn}`
+      ? `${resolvedCropName}-এ সম্ভাব্য সমস্যা: ${chosen.diseaseName.bn}। জরুরি করণীয়: ${chosen.immediateAction.bn} ${liveSpray.audioSummary.bn}`
       : lang === 'hi'
-      ? `${resolvedCropName} में संभावित समस्या: ${chosen.diseaseName.hi}। तुरंत उपाय: ${chosen.immediateAction.hi}`
-      : `Likely issue on ${resolvedCropName}: ${chosen.diseaseName.en}. Immediate step: ${chosen.immediateAction.en}`;
+      ? `${resolvedCropName} में संभावित समस्या: ${chosen.diseaseName.hi}। तुरंत उपाय: ${chosen.immediateAction.hi} ${liveSpray.audioSummary.hi}`
+      : `Likely issue on ${resolvedCropName}: ${chosen.diseaseName.en}. Immediate step: ${chosen.immediateAction.en} ${liveSpray.audioSummary.en}`;
 
   return {
     id: `diag_${Date.now()}_local`,
@@ -636,7 +646,7 @@ export function matchOfflineAgronomyDiagnosis({
     symptoms: chosen.symptoms[lang],
     organicTreatment: chosen.organicTreatment[lang],
     chemicalTreatment: chosen.chemicalTreatment[lang],
-    dosageAndSprayGuide: chosen.dosageAndSprayGuide[lang],
+    dosageAndSprayGuide: weatherAwareDosage,
     harvestWaitDays: chosen.harvestWaitDays[lang],
     differentialDiagnosis: chosen.differentialDiagnosis[lang],
     prevention: chosen.prevention[lang],

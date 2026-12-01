@@ -187,7 +187,11 @@ export default async function handler(req: JsonReq, res: ServerResponse) {
           typeof wCtx.districtName === 'string' ? `Location: ${wCtx.districtName}` : '',
           typeof wCtx.temperature === 'number' ? `Temp: ${wCtx.temperature}°C` : '',
           typeof wCtx.humidity === 'number' ? `Humidity: ${wCtx.humidity}%` : '',
-          typeof wCtx.precipitation === 'number' ? `Rain: ${wCtx.precipitation}mm` : '',
+          typeof wCtx.windSpeed === 'number' ? `Wind Speed: ${wCtx.windSpeed} km/h` : '',
+          typeof wCtx.windGusts === 'number' ? `Wind Gusts: ${wCtx.windGusts} km/h` : '',
+          typeof wCtx.precipitation === 'number' ? `Current Rain: ${wCtx.precipitation}mm` : '',
+          typeof wCtx.rain48hMm === 'number' ? `48h Forecast Rain: ${wCtx.rain48hMm}mm` : '',
+          typeof wCtx.maxRainProb === 'number' ? `Max Rain Probability: ${wCtx.maxRainProb}%` : '',
         ]
           .filter(Boolean)
           .join(', ')
@@ -212,18 +216,21 @@ export default async function handler(req: JsonReq, res: ServerResponse) {
     const systemInstruction = `তুমি বাংলাদেশের কৃষকদের জন্য তৈরি 'কৃষি মিত্র' অ্যাপের একজন কৃষি বিশেষজ্ঞ।
 জটিল তথ্য পরিহার করে ছোট ছোট অনুচ্ছেদে ও বুলেট পয়েন্টে তথ্য দাও এবং প্রতিটি পরামর্শের সাথে প্রাসঙ্গিক আইকন বা দৃশ্যমান নির্দেশনার (যেমন পাতার দাগ, কিনারা, পোকা বা শিকড়ের রং) উল্লেখ করো।
 কোনোরূপ বাজারদরের তথ্য ছাড়া সম্পূর্ণ তথ্য ${languageLabel} স্থানীয় সহজ ও আকর্ষণীয় করে উপস্থাপন করো।
-Examine visual evidence carefully: lesion margins, concentric rings, water-soaked spots, chlorosis patterns, powdery spores, rust pustules, insect frass/chewing, or wilting. Factor in crop context and local weather.
+Examine visual evidence carefully: lesion margins, concentric rings, water-soaked spots, chlorosis patterns, powdery spores, rust pustules, insect frass/chewing, or wilting. Factor in crop context and live local weather.
+CRITICAL RULE FOR CHEMICAL TREATMENT & SPRAY ADVICE:
+- chemicalTreatment and dosageAndSprayGuide are strictly for chemical PESTICIDE/FUNGICIDE/BACTERICIDE/MITICIDE spraying (রাসায়নিক বিষ/বালাইনাশক ছিটানো)—NEVER put soil or chemical fertilizer (ইউরিয়া/টিএসপি/এমওপি/রাসায়নিক সার) dosage instructions here! (If healthy, state no pesticide spray is needed).
+- Always evaluate the provided LIVE WEATHER (rain/rain probability, wind speed, temperature, humidity) inside dosageAndSprayGuide: warn to delay spraying if rain/rainProb >= 65% or wind >= 15 km/h; warn against midday spraying if temp >= 32°C (advise morning 6–8 AM or after 4 PM); recommend adding sticker if humidity >= 85%; otherwise confirm safe spray timing with exact g/ml per 1L water and 16L tank dosage + mask/gloves PPE.
 Respond strictly in valid JSON following the schema. If blurry or not a plant, set pathogenType to "unclear", severity to "low", confidence to 15-30, and explain clearly what photo is needed.`;
 
-    const promptText = `Analyze this crop/plant image carefully and provide a complete diagnostic report and treatment plan.
+    const promptText = `Analyze this crop/plant image carefully and provide a complete diagnostic report and weather-aware chemical pesticide spray plan.
 Context provided by farmer:
 ${safeHint ? `- Crop name: ${safeHint}` : '- Crop name: Identify from photo if possible'}
 ${safePart ? `- Affected part: ${safePart}` : ''}
 ${safeStage ? `- Plant growth stage: ${safeStage}` : ''}
 ${safeTags.length > 0 ? `- Farmer observed symptoms: ${safeTags.join(', ')}` : ''}
-${weatherSummary ? `- Local weather conditions: ${weatherSummary}` : ''}
+${weatherSummary ? `- Live local weather telemetry: ${weatherSummary}` : ''}
 
-Include concise farmer-ready values (1-2 crisp sentences per descriptive field) for pathogenType ('fungal'|'bacterial'|'viral'|'pest'|'deficiency'|'healthy'|'unclear'), severity, diseaseStage, spreadRisk ('low'|'moderate'|'high'), confidence, rootCause, immediateAction (next 24h), 3-4 symptoms, 2-3 organicTreatment steps, 2-3 chemicalTreatment generic actives, dosageAndSprayGuide (exact per-liter & 16L tank dosage, spray timing & safety), harvestWaitDays, differentialDiagnosis, 2-3 prevention steps, and 2-3 sentence audioSummary.`;
+Include concise farmer-ready values (1-2 crisp sentences per descriptive field) for pathogenType ('fungal'|'bacterial'|'viral'|'pest'|'deficiency'|'healthy'|'unclear'), severity, diseaseStage, spreadRisk ('low'|'moderate'|'high'), confidence, rootCause, immediateAction (next 24h), 3-4 symptoms, 2-3 organicTreatment steps, 2-3 chemicalTreatment generic pesticide/fungicide/miticide active ingredients (never fertilizer), dosageAndSprayGuide (exact per-1L & 16L tank chemical pesticide dosage PLUS explicit go/delay/caution spray timing decision based on the live wind, rain, humidity & temperature telemetry above, plus PPE), harvestWaitDays, differentialDiagnosis, 2-3 prevention steps, and 2-3 sentence audioSummary mentioning the live-weather spray timing.`;
 
     const diagnosisSchema = {
       type: Type.OBJECT,
@@ -240,8 +247,15 @@ Include concise farmer-ready values (1-2 crisp sentences per descriptive field) 
         immediateAction: { type: Type.STRING },
         symptoms: { type: Type.ARRAY, items: { type: Type.STRING } },
         organicTreatment: { type: Type.ARRAY, items: { type: Type.STRING } },
-        chemicalTreatment: { type: Type.ARRAY, items: { type: Type.STRING } },
-        dosageAndSprayGuide: { type: Type.STRING },
+        chemicalTreatment: {
+          type: Type.ARRAY,
+          items: { type: Type.STRING },
+          description: '2-3 targeted chemical pesticide, fungicide, bactericide, or miticide active ingredients (never fertilizers)',
+        },
+        dosageAndSprayGuide: {
+          type: Type.STRING,
+          description: 'Exact chemical pesticide dose per 1L and 16L tank PLUS live-weather spray timing decision (wind drift, rain wash-off, heat caution, or safe window) & PPE safety',
+        },
         harvestWaitDays: { type: Type.STRING },
         differentialDiagnosis: { type: Type.STRING },
         prevention: { type: Type.ARRAY, items: { type: Type.STRING } },

@@ -257,6 +257,220 @@ export function getAqiStatus(aqi: number | undefined, lang: AppLanguage): AqiSta
   };
 }
 
+export interface LivePesticideSprayAdvisory {
+  status: 'safe' | 'caution' | 'delay';
+  districtName: string;
+  headline: Record<AppLanguage, string>;
+  windowText: Record<AppLanguage, string>;
+  detailText: Record<AppLanguage, string>;
+  audioSummary: Record<AppLanguage, string>;
+  metricsSummary: {
+    temperature: number;
+    humidity: number;
+    windSpeed: number;
+    precipitation: number;
+    rain48hMm: number;
+    maxRainProb: number;
+  };
+}
+
+export function evaluateLivePesticideSprayAdvisory(
+  weather: WeatherCacheRecord | null | undefined,
+  _lang?: AppLanguage
+): LivePesticideSprayAdvisory {
+  if (!weather) {
+    return {
+      status: 'caution',
+      districtName: 'Local Field',
+      headline: {
+        bn: 'আবহাওয়া যাচাই করে বিষ ছিটান',
+        hi: 'मौसम देखकर ही दवा छिड़कें',
+        en: 'Check Local Weather Before Spraying',
+      },
+      windowText: {
+        bn: 'শান্ত বাতাস থাকলে সকাল ৬:৩০–৯:০০ বা বিকাল ৩:৩০–৫:৩০টায় ছিটান',
+        hi: 'हवा शांत होने पर सुबह 6:30–9:00 या शाम 3:30–5:30 बजे छिड़कें',
+        en: 'Spray only during calm air: 6:30–9:00 AM or 3:30–5:30 PM',
+      },
+      detailText: {
+        bn: 'লাইভ জিপিএস আবহাওয়া তথ্য পাওয়া গেলে বৃষ্টি বা দমকা বাতাস না থাকলে নির্দিষ্ট মাত্রায় রাসায়নিক বিষ পাতার উভয় পিঠে স্প্রে করুন।',
+        hi: 'बारिश या तेज हवा न होने पर ही अनुमोदित कीटनाशक या फफूंदनाशी की सही मात्रा पत्ते के दोनों ओर छिड़कें।',
+        en: 'Refresh GPS weather to confirm zero rain and calm wind before applying chemical pesticides.',
+      },
+      audioSummary: {
+        bn: 'আবহাওয়া শান্ত থাকলে এবং বৃষ্টির সম্ভাবনা না থাকলে সকাল বা বিকেলে নির্দিষ্ট মাত্রায় রাসায়নিক বিষ স্প্রে করুন।',
+        hi: 'मौसम शांत रहने व बारिश न होने पर ही सही मात्रा में रासायनिक दवा का छिड़काव करें।',
+        en: 'Apply chemical pesticide only in calm dry weather during morning or late afternoon.',
+      },
+      metricsSummary: {
+        temperature: 27,
+        humidity: 72,
+        windSpeed: 8,
+        precipitation: 0,
+        rain48hMm: 0,
+        maxRainProb: 15,
+      },
+    };
+  }
+
+  const district = weather.location.districtName;
+  const temp = Math.round(weather.temperature * 10) / 10;
+  const humidity = Math.round(weather.humidity);
+  const wind = Math.round(weather.windSpeed * 10) / 10;
+  const gusts = Math.round((weather.windGusts ?? wind) * 10) / 10;
+  const rainNow = Math.round(weather.precipitation * 10) / 10;
+  const rain48hMm =
+    Math.round(weather.forecast.slice(0, 2).reduce((acc, d) => acc + (d.rainMm || 0), 0) * 10) / 10;
+  const maxRainProb = Math.max(0, ...weather.forecast.slice(0, 2).map((d) => d.rainProb || 0));
+
+  const metricsSummary = {
+    temperature: temp,
+    humidity,
+    windSpeed: wind,
+    precipitation: rainNow,
+    rain48hMm,
+    maxRainProb,
+  };
+
+  if (rainNow >= 0.4 || maxRainProb >= 65 || rain48hMm >= 10) {
+    return {
+      status: 'delay',
+      districtName: district,
+      headline: {
+        bn: 'এখন রাসায়নিক বিষ ছিটাবেন না — বৃষ্টির ঝুঁকি',
+        hi: 'अभी रासायनिक दवा न छिड़कें — बारिश का खतरा',
+        en: 'Delay Chemical Spraying — Rain Wash-Off Risk',
+      },
+      windowText: {
+        bn: 'বৃষ্টি থামার পর অন্তত ৪–৬ ঘণ্টা শুকনো আবহাওয়া নিশ্চিত করে ছিটান',
+        hi: 'बारिश रुकने के बाद कम से कम 4–6 घंटे सूखा मौसम मिलने पर ही छिड़काव करें',
+        en: 'Wait for a 4–6 hour rain-free dry window before spraying',
+      },
+      detailText: {
+        bn: `${district}-এ বর্তমান বৃষ্টি ${rainNow} মি.মি. এবং আগামী ৪৮ ঘণ্টায় ~${Math.round(rain48hMm)} মি.মি. বৃষ্টির সম্ভাবনা (${maxRainProb}%) রয়েছে। এখন বিষ ছিটালে বৃষ্টিতে ধুয়ে অকার্যকর হয়ে যাবে। রোদ উঠলে পাতার পানি শুকিয়ে স্টিকার মিশিয়ে স্প্রে করুন।`,
+        hi: `${district} में अभी बारिश ${rainNow} मिमी व 48 घंटे में बारिश की संभावना ${maxRainProb}% है। अभी दवा छिड़कने से बारिश में धुल जाएगी। मौसम साफ होने पर स्टिकर मिलाकर छिड़कें।`,
+        en: `${district} shows ${rainNow} mm rain now and ~${Math.round(rain48hMm)} mm (${maxRainProb}% prob) over 48h. Spraying now will wash off pesticide; wait for dry weather and add non-ionic sticker.`,
+      },
+      audioSummary: {
+        bn: `${district}-এ বৃষ্টির সম্ভাবনা ${maxRainProb} শতাংশ থাকায় এখন রাসায়নিক বিষ ছিটানো যাবে না। বৃষ্টি থেমে পাতা শুকালে স্টিকার মিশিয়ে স্প্রে করুন।`,
+        hi: `${district} में बारिश का खतरा ${maxRainProb} प्रतिशत है, इसलिए अभी रासायनिक दवा न छिड़कें। मौसम सूखने पर ही छिड़काव करें।`,
+        en: `Rain risk in ${district} is ${maxRainProb} percent. Delay chemical pesticide spraying until foliage dries.`,
+      },
+      metricsSummary,
+    };
+  }
+
+  if (wind >= 15 || gusts >= 25) {
+    return {
+      status: 'delay',
+      districtName: district,
+      headline: {
+        bn: 'দমকা বাতাস — এখন বিষ ছিটানো বন্ধ রাখুন',
+        hi: 'तेज हवा — अभी कीटनाशक छिड़काव रोकें',
+        en: 'High Wind Drift — Hold Chemical Spraying',
+      },
+      windowText: {
+        bn: 'বাতাসের গতি ঘণ্টায় ১২ কি.মি.-এর নিচে নামলে বিকেলে স্প্রে করুন',
+        hi: 'हवा की गति 12 किमी/घंटा से कम होने पर शाम को छिड़काव करें',
+        en: 'Wait until wind drops below 12 km/h (late afternoon)',
+      },
+      detailText: {
+        bn: `${district}-এ বাতাসের গতি ঘণ্টায় ${Math.round(wind)} কি.মি. (দমকা ${Math.round(gusts)} কি.মি.)। এই বাতাসে বিষ ছিটালে ওষুধ পাতায় না লেগে উল্টো চাষির গায়ে ও পাশের জমিতে উড়ে যাবে। বাতাস শান্ত হলে নজল নিচু রেখে ছিটান।`,
+        hi: `${district} में हवा की गति ${Math.round(wind)} किमी/घंटा है। तेज हवा में रासायनिक दवा उड़कर बेकार जाएगी और शरीर पर पड़ सकती है। हवा शांत होने पर ही छिड़कें।`,
+        en: `Wind in ${district} is ${Math.round(wind)} km/h (gusts ${Math.round(gusts)} km/h). Spraying now causes heavy chemical drift; wait for calm wind and keep nozzle low.`,
+      },
+      audioSummary: {
+        bn: `${district}-এ বাতাসের গতি ঘণ্টায় ${Math.round(wind)} কিলোমিটার হওয়ায় এখন রাসায়নিক বিষ ছিটানো নিরাপদ নয়। বাতাস কমলে বিকেলে ছিটান।`,
+        hi: `${district} में तेज हवा के कारण अभी दवा न छिड़कें। हवा शांत होने पर शाम को छिड़काव करें।`,
+        en: `Wind speed in ${district} is ${Math.round(wind)} km/h. Delay chemical spraying until winds calm.`,
+      },
+      metricsSummary,
+    };
+  }
+
+  if (temp >= 32) {
+    return {
+      status: 'caution',
+      districtName: district,
+      headline: {
+        bn: 'বেশি তাপমাত্রা — দুপুরে বিষ ছিটানো ঝুঁকিপূর্ণ',
+        hi: 'अधिक गर्मी — दोपहर में दवा छिड़काव से बचें',
+        en: 'High Heat — Spray Only Early Morning or After 4 PM',
+      },
+      windowText: {
+        bn: 'আজ শুধু ভোর ৬:০০–৮:০০ অথবা বিকাল ৪:০০–৬:০০টায় ছিটান',
+        hi: 'आज केवल सुबह 6:00–8:00 या शाम 4:00–6:00 बजे छिड़कें',
+        en: 'Safe window today: 6:00–8:00 AM or 4:00–6:00 PM only',
+      },
+      detailText: {
+        bn: `${district}-এ তাপমাত্রা ${temp}°সে.। কড়া রোদে রাসায়নিক বিষ ছিটালে পাতা ঝলসে বা পুড়ে (Phytotoxicity) যেতে পারে এবং ওষুধ বাষ্প হয়ে নষ্ট হয়। বিকেল ৪টার পর সূর্য নরম হলে স্প্রে করুন।`,
+        hi: `${district} में तापमान ${temp}°C है। तेज धूप में दवा छिड़कने से पत्तियां झुलस सकती हैं। शाम 4 बजे के बाद ठंडक में छिड़काव करें।`,
+        en: `At ${temp}°C in ${district}, midday spraying causes leaf burn and rapid evaporation. Apply strictly after 4:00 PM or before 8:00 AM.`,
+      },
+      audioSummary: {
+        bn: `${district}-এ তাপমাত্রা ${temp} ডিগ্রি হওয়ায় রোদের মধ্যে বিষ ছিটাবেন না; আজ বিকাল ৪টার পর অথবা ভোরে স্প্রে করুন।`,
+        hi: `${district} में तापमान ${temp} डिग्री है, इसलिए तेज धूप में दवा न छिड़कें; शाम 4 बजे के बाद छिड़काव करें।`,
+        en: `Temperature in ${district} is ${temp} degrees. Spray pesticides strictly after 4 PM or before 8 AM.`,
+      },
+      metricsSummary,
+    };
+  }
+
+  if (humidity >= 85) {
+    return {
+      status: 'caution',
+      districtName: district,
+      headline: {
+        bn: 'উচ্চ আর্দ্রতা — শিশির শুকিয়ে স্টিকারসহ বিষ ছিটান',
+        hi: 'अधिक नमी — ओस सूखने पर स्टिकर के साथ छिड़कें',
+        en: 'High Humidity — Dry Foliage + Add Sticker',
+      },
+      windowText: {
+        bn: 'সকাল ৮:৩০–১০:৩০ (পাতা শুকানোর পর) অথবা বিকাল ৩:৩০–৫:০০টা',
+        hi: 'सुबह 8:30–10:30 (ओस सूखने पर) या शाम 3:30–5:00 बजे',
+        en: 'Best window: 8:30–10:30 AM (once dew dries) or 3:30–5:00 PM',
+      },
+      detailText: {
+        bn: `${district}-এ আর্দ্রতা ${humidity}%। পাতায় ভোরের শিশির জমে থাকলে রাসায়নিক বিষ পাতলা হয়ে গড়িয়ে পড়ে। পাতার পানি শুকালে নির্দিষ্ট মাত্রার সাথে ০.৫ মি.লি./লি. স্টিকার মিশিয়ে স্প্রে করুন।`,
+        hi: `${district} में नमी ${humidity}% है। ओस सूखने के बाद ही सही मात्रा की दवा में स्टिकर मिलाकर पत्तियों पर छिड़काव करें।`,
+        en: `Humidity in ${district} is ${humidity}%. Wait until morning dew dries and add 0.5 ml/L spreader-sticker so chemical droplets adhere.`,
+      },
+      audioSummary: {
+        bn: `${district}-এ বাতাসের আর্দ্রতা ${humidity} শতাংশ। পাতার শিশির শুকানোর পর বিষের সাথে স্টিকার মিশিয়ে পাতার নিচে ছিটান।`,
+        hi: `${district} में नमी ${humidity} प्रतिशत है। पत्तों की ओस सूखने के बाद स्टिकर मिलाकर दवा छिड़कें।`,
+        en: `Humidity is ${humidity} percent in ${district}. Let dew dry and mix sticker before spraying.`,
+      },
+      metricsSummary,
+    };
+  }
+
+  return {
+    status: 'safe',
+    districtName: district,
+    headline: {
+      bn: 'লাইভ আবহাওয়ায় রাসায়নিক বিষ ছিটানোর উপযুক্ত সময়',
+      hi: 'मौसम के अनुसार रासायनिक दवा छिड़काव का सही समय',
+      en: 'Optimal Live Weather for Chemical Pesticide Spray',
+    },
+    windowText: {
+      bn: 'উপযুক্ত সময়: সকাল ৬:৩০–৯:৩০ অথবা বিকাল ৩:৩০–৫:৩০টা',
+      hi: 'उत्तम समय: सुबह 6:30–9:30 या शाम 3:30–5:30 बजे',
+      en: 'Ideal window: 6:30–9:30 AM or 3:30–5:30 PM',
+    },
+    detailText: {
+      bn: `${district}-এ তাপমাত্রা ${temp}°সে., বাতাস ${wind} কি.মি./ঘণ্টা, আর্দ্রতা ${humidity}% এবং বৃষ্টির ঝুঁকি কম (${maxRainProb}%)। মাস্ক ও গ্লাভস পরে বাতাসের অনুকূলে সঠিক মাত্রায় রাসায়নিক বিষ স্প্রে করুন।`,
+      hi: `${district} में तापमान ${temp}°C, हवा ${wind} किमी/घंटा और बारिश की संभावना कम (${maxRainProb}%) है। मास्क और दस्ताने पहनकर सही मात्रा में छिड़काव करें।`,
+      en: `${district} is at ${temp}°C with calm ${wind} km/h wind, ${humidity}% humidity, and low rain risk (${maxRainProb}%). Mix exact pesticide ratio and spray downwind with PPE.`,
+    },
+    audioSummary: {
+      bn: `${district}-এ আবহাওয়া শান্ত ও অনুকূল, বৃষ্টির ঝুঁকি কম। সকাল বা বিকালে মাস্ক ও গ্লাভস পরে নির্দিষ্ট মাত্রায় রাসায়নিক বিষ ছিটানো নিরাপদ।`,
+      hi: `${district} का मौसम छिड़काव के लिए अनुकूल है। मास्क व दस्ताने पहनकर सही मात्रा में दवा छिड़कें।`,
+      en: `Weather in ${district} is calm and dry, safe for precise pesticide spraying in morning or late afternoon.`,
+    },
+    metricsSummary,
+  };
+}
+
 function evaluateAgroAlerts(
   temp: number,
   humidity: number,

@@ -1,14 +1,9 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowRight,
   BellRing,
   Calendar,
   Camera,
-  CheckCircle2,
-  Circle,
-  Cloud,
-  ListChecks,
   Mic,
   Radar,
   ShieldCheck,
@@ -23,11 +18,13 @@ import { DailyAgriNewsSection } from './components/DailyAgriNewsSection';
 import { FarmerGamificationCard } from './components/FarmerGamificationCard';
 import { Header } from './components/Header';
 import { HomeFeatureRoutesGrid } from './components/HomeFeatureRoutesGrid';
+import { HomeFertilizerScheduleSection } from './components/HomeFertilizerScheduleSection';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { VoiceAssistantModal } from './components/VoiceAssistantModal';
 import { WeatherAlertSection } from './components/WeatherAlertSection';
 import { getTimeSlotFieldAdvisory } from './catalog/agroAdvisoryData';
 import { CROP_CALENDAR_DATA } from './catalog/cropCalendarData';
+import { buildOfflineFertilizerAiAdvice } from './catalog/cropFertilizerCatalog';
 import { AudioPlayerProvider, useAudioPlayer } from './context/AudioPlayerContext';
 import { useAuth } from './context/AuthContext';
 import {
@@ -37,7 +34,6 @@ import {
   GamificationEngagementState,
   incrementVoiceCommandEngagement,
   readGamificationEngagement,
-  syncTodayDailyTaskEngagementCount,
 } from './lib/gamification';
 import {
   CROP_SUB_ROUTE_CATALOG,
@@ -121,6 +117,7 @@ import {
 } from './lib/offlineDb';
 import {
   describeWeatherCode,
+  detectDeviceGps,
   dispatchWeatherPushNotification,
   fetchLiveWeather,
 } from './lib/weatherService';
@@ -335,15 +332,6 @@ const KrishiAppContent: React.FC = () => {
       return {};
     }
   });
-  const [completedDailyTasks, setCompletedDailyTasks] = useState<Record<string, boolean>>(() => {
-    try {
-      const todayKey = new Date().toISOString().slice(0, 10);
-      const raw = window.localStorage.getItem(`krishi_mitra_daily_tasks_${todayKey}`);
-      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
-    } catch {
-      return {};
-    }
-  });
   const [farmerProfile, setFarmerProfile] = useState<FarmerProfileData>(() =>
     readStoredFarmerProfile('bn')
   );
@@ -502,7 +490,7 @@ const KrishiAppContent: React.FC = () => {
       setIsWeatherLoading(false);
     }
 
-    const defaultLoc: GeoLocationInfo = cachedWeather?.location ?? {
+    let targetLoc: GeoLocationInfo = cachedWeather?.location ?? {
       lat: DISTRICT_PRESETS[0].lat,
       lon: DISTRICT_PRESETS[0].lon,
       districtName: DISTRICT_PRESETS[0].name[savedLang],
@@ -512,7 +500,18 @@ const KrishiAppContent: React.FC = () => {
       updatedAt: new Date().toISOString(),
     };
 
-    const freshWeather = await fetchLiveWeather(defaultLoc);
+    if (typeof navigator !== 'undefined' && navigator.permissions?.query) {
+      try {
+        const perm = await navigator.permissions.query({ name: 'geolocation' });
+        if (perm.state === 'granted') {
+          targetLoc = await detectDeviceGps(savedLang);
+        }
+      } catch {
+        // Ignore permissions API unavailability
+      }
+    }
+
+    const freshWeather = await fetchLiveWeather(targetLoc);
     setWeather(freshWeather);
     setIsWeatherLoading(false);
 
@@ -1496,23 +1495,6 @@ const KrishiAppContent: React.FC = () => {
     [pushProfileSnapshotToCloud]
   );
 
-  const handleToggleDailyTask = useCallback((taskIdx: number) => {
-    setCompletedDailyTasks((prev) => {
-      const key = String(taskIdx);
-      const next = { ...prev, [key]: !prev[key] };
-      const doneCount = Object.values(next).filter(Boolean).length;
-      try {
-        const todayKey = new Date().toISOString().slice(0, 10);
-        window.localStorage.setItem(`krishi_mitra_daily_tasks_${todayKey}`, JSON.stringify(next));
-      } catch {
-        // Ignore storage error
-      }
-      const nextEng = syncTodayDailyTaskEngagementCount(doneCount);
-      setEngagementState(nextEng);
-      return next;
-    });
-  }, []);
-
   const handleOpenCropDedicatedPage = useCallback(
     (cropId?: string) => {
       if (cropId) {
@@ -1600,13 +1582,6 @@ const KrishiAppContent: React.FC = () => {
   const activeCropElapsedDays = Math.round(
     (todayMid.getTime() - sowMid.getTime()) / (1000 * 60 * 60 * 24)
   );
-  const activeCropProgressPct = Math.max(
-    4,
-    Math.min(
-      100,
-      Math.round((Math.max(0, activeCropElapsedDays) / activeCropItem.durationDaysMax) * 100)
-    )
-  );
   const nextActiveMilestone =
     activeCropItem.milestones.find(
       (m) =>
@@ -1682,29 +1657,6 @@ const KrishiAppContent: React.FC = () => {
     }
   }, [gamificationSnapshot.badges, lang, showToastNotification]);
 
-  const handleListenTodayTasks = useCallback(() => {
-    const tasksText = currentTimeAdvisory.tasks[lang].join(' ');
-    const fullText =
-      lang === 'bn'
-        ? `${currentTimeAdvisory.timeRangeLabel.bn}। ${currentTimeAdvisory.spraySafety.headline.bn}। ${currentTimeAdvisory.spraySafety.reason.bn} আজকের কাজ: ${tasksText}`
-        : lang === 'hi'
-        ? `${currentTimeAdvisory.timeRangeLabel.hi}। ${currentTimeAdvisory.spraySafety.headline.hi}। ${currentTimeAdvisory.spraySafety.reason.hi} आज के काम: ${tasksText}`
-        : `${currentTimeAdvisory.timeRangeLabel.en}. ${currentTimeAdvisory.spraySafety.headline.en}. ${currentTimeAdvisory.spraySafety.reason.en} Field tasks: ${tasksText}`;
-
-    playTrack({
-      id: `today-tasks-${currentTimeAdvisory.slotId}-${lang}`,
-      title:
-        lang === 'bn'
-          ? 'আজকের করণীয় কাজ ও স্প্রে গাইড'
-          : lang === 'hi'
-          ? 'आज के कार्य व स्प्रे गाइड'
-          : 'Today’s Tasks & Spray Guide',
-      subtitle: currentTimeAdvisory.timeRangeLabel[lang],
-      text: fullText,
-      language: lang,
-    });
-  }, [currentTimeAdvisory, lang, playTrack]);
-
   const handleListenActiveCrop = useCallback(() => {
     const days = Math.max(0, activeCropElapsedDays);
     const fullText =
@@ -1757,14 +1709,28 @@ const KrishiAppContent: React.FC = () => {
         return;
       }
 
-      if (resolved === 'read-tasks') {
-        scrollToElementOnPage('home', 'today-tasks');
-        handleListenTodayTasks();
+      if (resolved === 'read-fertilizer') {
+        scrollToElementOnPage('home', 'fertilizer-schedule');
+        const fertAdvice = buildOfflineFertilizerAiAdvice(
+          activeCropItem.id,
+          activeCropItem.cropName[lang],
+          weather,
+          lang
+        );
+        playTrack({
+          id: `voice-fert-${activeCropItem.id}-${lang}`,
+          title: `${activeCropItem.cropName[lang]} · ${
+            lang === 'bn' ? 'সার সময়সূচি' : lang === 'hi' ? 'खाद शेड्यूल' : 'Fertilizer Plan'
+          }`,
+          subtitle: fertAdvice.districtName,
+          text: fertAdvice.audioSummary,
+          language: lang,
+        });
         return;
       }
 
       if (resolved === 'read-crop') {
-        scrollToElementOnPage('home', 'today-tasks');
+        scrollToElementOnPage('home', 'fertilizer-schedule');
         handleListenActiveCrop();
         return;
       }
@@ -1833,9 +1799,9 @@ const KrishiAppContent: React.FC = () => {
       }
     },
     [
+      activeCropItem,
       gamificationSnapshot,
       handleListenActiveCrop,
-      handleListenTodayTasks,
       handleOpenSubRoute,
       handleSelectPage,
       lang,
@@ -2104,238 +2070,21 @@ const KrishiAppContent: React.FC = () => {
               onOpenProfile={() => handleSelectPage('profile')}
             />
 
-            {/* ৪. আজকের করণীয় কাজ, স্প্রে নিরাপত্তা ও চলমান ফসল সময়সূচি (বড় আইকন, রঙিন কোড ও অডিওসহ) */}
-            <section
-              id="today-tasks"
-              aria-label={t.home.todayAtGlance}
-              className="scroll-mt-20 border-b border-zinc-200 bg-[#F4F5F2] py-7 sm:py-9"
-            >
-              <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch">
-                  {/* বাম কলাম: দিনের সময় অনুযায়ী করণীয় কাজ ও স্প্রে সতর্কতা */}
-                  <div className="lg:col-span-7 flex flex-col justify-between rounded-2xl border border-[#2E7D32]/25 bg-white p-5 sm:p-6 shadow-xs">
-                    <div className="space-y-4">
-                      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-100 pb-3.5">
-                        <div className="flex items-start gap-3.5">
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#E8F5E9] text-[#1B5E20]">
-                            <ListChecks className="h-6 w-6" />
-                          </div>
-                          <div>
-                            <p className="text-xs font-bold uppercase tracking-wide text-[#1B5E20]">
-                              {currentTimeAdvisory.timeRangeLabel[lang]}
-                            </p>
-                            <h2 className="mt-0.5 text-lg sm:text-xl font-bold text-zinc-900">
-                              {lang === 'bn'
-                                ? 'আজকের করণীয় কাজ ও স্প্রে নির্দেশিকা'
-                                : lang === 'hi'
-                                ? 'आज के ज़रूरी कार्य और स्प्रे सलाह'
-                                : 'Today’s Field Tasks & Spray Guide'}
-                            </h2>
-                          </div>
-                        </div>
+            {/* ৪. ডিভাইসের জিপিএস ও স্থানীয় আবহাওয়া অনুযায়ী প্রতিটি ফসলের জৈব ও রাসায়নিক সার প্রয়োগ সময়সূচি ও পরিমাণ */}
+            <HomeFertilizerScheduleSection
+              lang={lang}
+              isOnline={isOnline}
+              weather={weather}
+              selectedCropId={activeCropId}
+              onSelectCropId={handleSelectActiveCrop}
+              plantingDate={activeCropSowDate}
+              onPlantingDateChange={handleChangeActiveSowDate}
+              defaultFarmArea={farmerProfile.farmArea}
+              defaultFarmUnit={farmerProfile.farmUnit}
+              onUpdateLocation={handleUpdateLocation}
+            />
 
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-mono-tabular text-xs font-bold text-[#1B5E20]">
-                            {Object.values(completedDailyTasks).filter(Boolean).length}/
-                            {currentTimeAdvisory.tasks[lang].length}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={handleListenTodayTasks}
-                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#0F766E]/25 bg-[#F0FDFA] px-3 py-1.5 text-xs font-semibold text-[#115E59] hover:bg-[#CCFBF1]/60 whitespace-nowrap"
-                          >
-                            <Volume2 className="h-4 w-4 shrink-0" />
-                            <span>
-                              {lang === 'bn' ? 'শুনুন' : lang === 'hi' ? 'सुनें' : 'Listen'}
-                            </span>
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="space-y-2.5">
-                        {currentTimeAdvisory.tasks[lang].map((taskText, idx) => {
-                          const done = Boolean(completedDailyTasks[String(idx)]);
-                          return (
-                            <button
-                              key={idx}
-                              type="button"
-                              onClick={() => handleToggleDailyTask(idx)}
-                              className={`flex min-h-[48px] w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left text-xs sm:text-sm transition-colors ${
-                                done
-                                  ? 'border-[#2E7D32]/30 bg-[#E8F5E9]/80 text-zinc-500 line-through'
-                                  : 'border-zinc-200 bg-[#F8F9F7] text-zinc-800 hover:border-[#2E7D32]'
-                              }`}
-                            >
-                              {done ? (
-                                <CheckCircle2 className="h-5 w-5 shrink-0 text-[#2E7D32]" />
-                              ) : (
-                                <Circle className="h-5 w-5 shrink-0 text-[#4D6A1F]" />
-                              )}
-                              <span className="flex-1 leading-snug">{taskText}</span>
-                              {!done && (
-                                <span className="font-mono-tabular text-[11px] font-bold text-[#854D0E] shrink-0">
-                                  +15
-                                </span>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div
-                      className={`mt-4 flex items-start gap-3 rounded-xl border p-3.5 text-xs ${
-                        currentTimeAdvisory.spraySafety.status === 'safe'
-                          ? 'border-[#2E7D32]/25 bg-[#E8F5E9]'
-                          : 'border-[#B45309]/30 bg-[#FFFBEB]'
-                      }`}
-                    >
-                      <ShieldCheck
-                        className={`mt-0.5 h-5 w-5 shrink-0 ${
-                          currentTimeAdvisory.spraySafety.status === 'safe'
-                            ? 'text-[#1B5E20]'
-                            : 'text-[#B45309]'
-                        }`}
-                      />
-                      <div>
-                        <p
-                          className={`font-bold ${
-                            currentTimeAdvisory.spraySafety.status === 'safe'
-                              ? 'text-[#1B5E20]'
-                              : 'text-[#92400E]'
-                          }`}
-                        >
-                          {currentTimeAdvisory.spraySafety.headline[lang]}
-                        </p>
-                        <p className="mt-0.5 leading-relaxed text-zinc-700">
-                          {currentTimeAdvisory.spraySafety.reason[lang]}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* ডান কলাম: চলমান ফসল সময়সূচি সারসংক্ষেপ */}
-                  <div className="lg:col-span-5 flex flex-col justify-between rounded-2xl border border-[#2E7D32]/25 bg-white p-5 sm:p-6 shadow-xs">
-                    <div className="space-y-4">
-                      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-zinc-100 pb-3.5">
-                        <div className="flex items-start gap-3.5">
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#E8F5E9] text-[#1B5E20]">
-                            <Sprout className="h-6 w-6" />
-                          </div>
-                          <div>
-                            <p className="text-xs font-bold uppercase tracking-wide text-[#1B5E20]">
-                              {lang === 'bn'
-                                ? 'আপনার খামারের ফসল'
-                                : lang === 'hi'
-                                ? 'आपकी सक्रिय फसल'
-                                : 'Your Active Crop'}
-                            </p>
-                            <h2 className="mt-0.5 text-lg sm:text-xl font-bold text-zinc-900">
-                              {activeCropItem.cropName[lang]}
-                            </h2>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-mono-tabular text-xs font-bold text-[#2E7D32]">
-                            {Math.max(0, activeCropElapsedDays)} / {activeCropItem.durationDaysMax}d
-                          </span>
-                          <button
-                            type="button"
-                            onClick={handleListenActiveCrop}
-                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#0F766E]/25 bg-[#F0FDFA] px-3 py-1.5 text-xs font-semibold text-[#115E59] hover:bg-[#CCFBF1]/60 whitespace-nowrap"
-                          >
-                            <Volume2 className="h-4 w-4 shrink-0" />
-                            <span>
-                              {lang === 'bn' ? 'শুনুন' : lang === 'hi' ? 'सुनें' : 'Listen'}
-                            </span>
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="rounded-xl border border-[#2E7D32]/20 bg-[#F1F8E9] p-4 space-y-2.5">
-                        <p className="text-xs font-semibold text-[#1B5E20]">
-                          {lang === 'bn'
-                            ? 'পরবর্তী ধাপ ও করণীয়'
-                            : lang === 'hi'
-                            ? 'अगला चरण और देखभाल'
-                            : 'Next Stage Milestone'}
-                        </p>
-                        <p className="text-sm font-bold text-zinc-900">
-                          {nextActiveMilestone.title[lang]}
-                        </p>
-                        <p className="text-xs leading-relaxed text-zinc-700">
-                          {nextActiveMilestone.action[lang]}
-                        </p>
-                        <div className="pt-1">
-                          <div className="h-2.5 w-full overflow-hidden rounded-full bg-white border border-[#2E7D32]/20">
-                            <div
-                              className="h-full rounded-full bg-[#2E7D32]"
-                              style={{ width: `${activeCropProgressPct}%` }}
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mt-4 space-y-2.5 border-t border-zinc-100 pt-3.5">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenCropDedicatedPage(activeCropItem.id)}
-                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#2E7D32] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#1B5E20] whitespace-nowrap"
-                      >
-                        <span>
-                          {lang === 'bn'
-                            ? 'বিস্তারিত ফসল সময়সূচি ও পরামর্শ দেখুন'
-                            : lang === 'hi'
-                            ? 'पूरा फसल शेड्यूल और सलाह देखें'
-                            : 'Open Full Crop Schedule & Advice'}
-                        </span>
-                        <ArrowRight className="h-4 w-4 shrink-0" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleSelectPage('profile')}
-                        className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-zinc-200 bg-[#F8F9F7] px-3.5 py-2 text-xs text-zinc-700 hover:border-[#2E7D32] hover:bg-[#EEF4EA]"
-                      >
-                        <span className="inline-flex items-center gap-1.5 font-medium">
-                          <Cloud className="h-4 w-4 text-[#0369A1]" />
-                          <span>
-                            {firebaseUser
-                              ? lang === 'bn'
-                                ? `ক্লাউড সিঙ্ক চালু (${firebaseUser.displayName || farmerProfile.farmerName})`
-                                : lang === 'hi'
-                                ? `क्लाउड सिंक चालू (${firebaseUser.displayName || farmerProfile.farmerName})`
-                                : `Cloud Backup Active (${firebaseUser.displayName || farmerProfile.farmerName})`
-                              : lang === 'bn'
-                              ? 'গুগল লগইন করে খামারের ডেটা ক্লাউডে সেভ রাখুন'
-                              : lang === 'hi'
-                              ? 'Google लॉगिन से खेत का डेटा क्लाउड में सुरक्षित करें'
-                              : 'Sign in with Google to back up your farm data'}
-                          </span>
-                        </span>
-                        <span className="font-semibold text-[#2E7D32]">
-                          {firebaseUser
-                            ? lang === 'bn'
-                              ? 'প্রোফাইল'
-                              : lang === 'hi'
-                              ? 'प्रोफ़ाइल'
-                              : 'Profile'
-                            : lang === 'bn'
-                            ? 'লগইন →'
-                            : lang === 'hi'
-                            ? 'लॉगिन →'
-                            : 'Sign in →'}
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* ৪. হোম স্ক্রিনের ৫টি মূল কৃষি সেবা কার্ড: চাষ টিপস, ফসলের টিপস, রোগ স্ক্যান, ফলন বালাই রাডার ও মাঠ সহায়ক */}
+            {/* ৫. হোম স্ক্রিনের ৫টি মূল কৃষি সেবা কার্ড: চাষ টিপস, ফসলের টিপস, রোগ স্ক্যান, ফলন বালাই রাডার ও মাঠ সহায়ক */}
             <HomeFeatureRoutesGrid
               lang={lang}
               tipsCount={tips.length}
@@ -2347,7 +2096,6 @@ const KrishiAppContent: React.FC = () => {
               pendingScansCount={pendingScans.length}
               districtName={weather?.location.districtName ?? DISTRICT_PRESETS[0].name[lang]}
               yieldPredictionsCount={dbStats.yieldPredictionsCount}
-              currentTimeAdvisory={currentTimeAdvisory}
               onOpenSubRoute={(routeId) => handleOpenSubRoute(routeId, 'home')}
             />
 

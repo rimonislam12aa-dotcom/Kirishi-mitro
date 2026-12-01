@@ -404,3 +404,58 @@ export interface CropExpertProfileData {
   source: 'ai' | 'offline-guide';
 }
 
+export type FertilizerLandUnit = 'bigha' | 'decimal' | 'acre';
+
+export type FertilizerWeatherStatus = 'safe' | 'caution' | 'delay';
+
+export interface FertilizerNutrientLine {
+  nutrientKey:
+    | 'cowdung'
+    | 'vermicompost'
+    | 'mustard_cake'
+    | 'urea'
+    | 'tsp'
+    | 'dap'
+    | 'mop'
+    | 'gypsum'
+    | 'zinc'
+    | 'boron';
+  category: 'organic' | 'chemical';
+  name: Record<AppLanguage, string>;
+  amountPerBighaKg: number;
+  timingNote: Record<AppLanguage, string>;
+}
+
+export interface FertilizerStageSplit {
+  stageKey: 'basal' | 'split1' | 'split2' | 'split3';
+  dayOffset: number;
+  stageTitle: Record<AppLanguage, string>;
+  organicItems: { name: Record<AppLanguage, string>; kgPerBigha: number }[];
+  chemicalItems: { name: Record<AppLanguage, string>; kgPerBigha: number }[];
+  applicationMethod: Record<AppLanguage, string>;
+}
+
+export interface CropFertilizerCatalogEntry {
+  cropId: string;
+  organicSummary: Record<AppLanguage, string>;
+  chemicalSummary: Record<AppLanguage, string>;
+  weatherSensitivityNote: Record<AppLanguage, string>;
+  nutrients: FertilizerNutrientLine[];
+  stageSplits: FertilizerStageSplit[];
+}
+
+export interface FertilizerAiAdviceRecord {
+  cropId: string;
+  districtName: string;
+  weatherReadiness: FertilizerWeatherStatus;
+  readinessHeadline: string;
+  weatherAdjustmentAdvice: string;
+  organicTip: string;
+  chemicalTip: string;
+  regionalSoilTip: string;
+  audioSummary: string;
+  generatedAt: string;
+  language: AppLanguage;
+  source: 'ai' | 'offline-guide';
+}
+

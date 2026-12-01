@@ -12,7 +12,6 @@ import { useAudioPlayer } from '../context/AudioPlayerContext';
 import { CROP_SUB_ROUTE_MAP, getRouteHref } from '../lib/appRouter';
 import { AGRI_DOMAIN_COLORS, AgriDomainKey, SUB_ROUTE_DOMAIN_MAP } from '../lib/domainColors';
 import {
-  AgroTimeAdvisory,
   AppLanguage,
   CropCalendarItem,
   CropFeatureRouteId,
@@ -29,7 +28,6 @@ interface HomeFeatureRoutesGridProps {
   pendingScansCount: number;
   districtName: string;
   yieldPredictionsCount: number;
-  currentTimeAdvisory: AgroTimeAdvisory;
   onOpenSubRoute: (routeId: CropFeatureRouteId) => void;
 }
 
@@ -44,7 +42,6 @@ export const HomeFeatureRoutesGrid: React.FC<HomeFeatureRoutesGridProps> = ({
   pendingScansCount,
   districtName,
   yieldPredictionsCount,
-  currentTimeAdvisory,
   onOpenSubRoute,
 }) => {
   const { playTrack } = useAudioPlayer();
@@ -139,7 +136,12 @@ export const HomeFeatureRoutesGrid: React.FC<HomeFeatureRoutesGridProps> = ({
     {
       id: 'field-assistant',
       domain: SUB_ROUTE_DOMAIN_MAP['field-assistant'],
-      metaText: `${currentTimeAdvisory.timeRangeLabel[lang]} · ${currentTimeAdvisory.spraySafety.headline[lang]}`,
+      metaText:
+        lang === 'bn'
+          ? '১৬১২৩ কৃষি কল সেন্টার · সেচ ও মাটি গাইড'
+          : lang === 'hi'
+          ? 'किसान कॉल सेंटर 1551 · सिंचाई व मिट्टी'
+          : '16123 Agri Helpline · Irrigation & Soil Guide',
       icon: <CloudSun className="h-7 w-7" />,
       colSpanClass: 'lg:col-span-3',
     },

@@ -2,7 +2,7 @@ import { AppLanguage } from '../types/agri';
 
 export type VoiceCommandIntent =
   | 'read-weather'
-  | 'read-tasks'
+  | 'read-fertilizer'
   | 'read-crop'
   | 'read-points'
   | 'open-scanner'
@@ -46,22 +46,22 @@ export const VOICE_QUICK_COMMANDS: VoiceQuickCommandItem[] = [
     },
   },
   {
-    intent: 'read-tasks',
-    domain: 'weather',
+    intent: 'read-fertilizer',
+    domain: 'crops',
     spokenExample: {
-      bn: 'আজকের কাজ ও স্প্রে বলো',
-      hi: 'आज का काम बताओ',
-      en: 'Read today tasks',
+      bn: 'সারের সময়সূচি বলো',
+      hi: 'खाद समय बताओ',
+      en: 'Fertilizer schedule',
     },
     label: {
-      bn: 'আজকের কাজ ও স্প্রে গাইড',
-      hi: 'आज के कार्य व स्प्रे गाइड',
-      en: 'Today’s Tasks & Spray',
+      bn: 'জিপিএস সার সময়সূচি শুনুন',
+      hi: 'GPS खाद शेड्यूल सुनें',
+      en: 'Hear GPS Fertilizer Plan',
     },
     description: {
-      bn: 'এই প্রহরের করণীয় কাজ ও স্প্রে করা নিরাপদ কিনা শোনাবে',
-      hi: 'इस समय के जरूरी कार्य व स्प्रे सुरक्षा सुनाएगा',
-      en: 'Speaks right-now field tasks and spray safety window',
+      bn: 'স্থানীয় আবহাওয়া অনুযায়ী জৈব ও রাসায়নিক সারের পরিমাণ শোনাবে',
+      hi: 'मौसम के अनुसार जैविक व रासायनिक खाद मात्रा सुनाएगा',
+      en: 'Speaks GPS-weather organic and chemical fertilizer doses',
     },
   },
   {
@@ -190,10 +190,6 @@ const INTENT_RULES: { intent: Exclude<VoiceCommandIntent, 'unknown'>; keywords: 
     keywords: ['আবহাওয়া', 'আবহাওয়া', 'বৃষ্টি', 'তাপমাত্রা', 'বাতাস', 'abohawa', 'bristi', 'weather', 'rain', 'forecast', 'मौसम', 'बारिश', 'तापमान'],
   },
   {
-    intent: 'read-tasks',
-    keywords: ['আজকের কাজ', 'স্প্রে', 'করণীয়', 'করণীয়', 'কাজ বলো', 'ajker kaj', 'spray', 'task', 'tasks', 'today', 'आज का काम', 'स्प्रे', 'छिड़काव'],
-  },
-  {
     intent: 'read-crop',
     keywords: ['আমার ফসল', 'পরবর্তী ধাপ', 'বর্তমান ফসল', 'আমার খামার', 'amar fosol', 'active crop', 'my crop', 'next stage', 'मेरी फसल', 'अगला चरण'],
   },
@@ -203,15 +199,19 @@ const INTENT_RULES: { intent: Exclude<VoiceCommandIntent, 'unknown'>; keywords: 
   },
   {
     intent: 'open-scanner',
-    keywords: ['রোগ', 'স্ক্যান', 'স্ক্যানার', 'পাতা', 'ছবি', 'পরীক্ষা', 'rog', 'scan', 'scanner', 'disease', 'leaf', 'camera', 'রোগ পরীক্ষা', 'रोग', 'स्कैन', 'पत्ती'],
+    keywords: ['রোগ', 'স্ক্যান', 'স্ক্যানার', 'পাতা', 'ছবি', 'পরীক্ষা', 'বিষ', 'স্প্রে', 'বালাইনাশক', 'rog', 'scan', 'scanner', 'disease', 'leaf', 'camera', 'spray', 'pesticide', 'रोग', 'स्कैन', 'पत्ती', 'स्प्रे', 'छिड़काव'],
   },
   {
     intent: 'open-calendar',
     keywords: ['পঞ্জিকা', 'সময়সূচি', 'সময়সূচি', 'ক্যালেন্ডার', 'রোপণ', 'ponjika', 'calendar', 'schedule', 'sowing', 'कैलेंडर', 'शेड्यूल'],
   },
   {
+    intent: 'read-fertilizer',
+    keywords: ['সারের সময়', 'সারের হিসাব', 'জৈব সার', 'রাসায়নিক সার', 'সার প্রয়োগ', 'সার দাও', 'fertilizer', 'urea', 'compost', 'organic', 'खाद', 'यूरिया'],
+  },
+  {
     intent: 'open-tips',
-    keywords: ['টিপস', 'চাষ', 'সার', 'পরামর্শ', 'tips', 'cultivation', 'fertilizer', 'tips kholo', 'खेती', 'खाद', 'सलाह'],
+    keywords: ['টিপস', 'চাষ', 'পরামর্শ', 'tips', 'cultivation', 'tips kholo', 'खेती', 'सलाह'],
   },
   {
     intent: 'open-yield',
