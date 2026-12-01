@@ -6,6 +6,8 @@ import {
   CheckCircle2,
   Clock,
   Droplets,
+  Eye,
+  FlaskConical,
   HelpCircle,
   History,
   Leaf,
@@ -13,8 +15,11 @@ import {
   RefreshCw,
   RotateCcw,
   Save,
+  ScanSearch,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
+  SprayCan,
   Sprout,
   Trash2,
   Upload,
@@ -503,11 +508,16 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
   return (
     <section id="scanner" className="scroll-mt-20 border-b border-zinc-200 bg-[#F4F5F2] py-10 sm:py-12">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="max-w-3xl">
-          <h2 className="text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl text-balance">
-            {t.scanner.sectionTitle}
-          </h2>
-          <p className="mt-2 text-sm sm:text-base text-stone-600">{t.scanner.sectionSubtitle}</p>
+        <div className="flex max-w-3xl items-start gap-3.5">
+          <div className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#92400E]">
+            <ScanSearch className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl text-balance">
+              {t.scanner.sectionTitle}
+            </h2>
+            <p className="mt-2 text-sm sm:text-base text-stone-600">{t.scanner.sectionSubtitle}</p>
+          </div>
         </div>
 
         <div className="mt-8 grid gap-8 lg:grid-cols-12">
@@ -862,28 +872,46 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
 
                 <div className="mt-5 grid gap-5 sm:grid-cols-2">
                   <div className="rounded-lg border border-stone-200 p-4">
-                    <h4 className="text-sm font-semibold text-stone-900">{t.scanner.symptomsTitle}</h4>
-                    <ul className="mt-2 space-y-1.5 text-sm text-stone-700">
+                    <h4 className="flex items-center gap-2 text-sm font-semibold text-stone-900">
+                      <Eye className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                      <span>{t.scanner.symptomsTitle}</span>
+                    </h4>
+                    <ul className="mt-2.5 space-y-2 text-sm text-stone-700">
                       {activeResult.symptoms.map((item, idx) => (
-                        <li key={idx}>• {item}</li>
+                        <li key={idx} className="flex items-start gap-2">
+                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                          <span>{item}</span>
+                        </li>
                       ))}
                     </ul>
                   </div>
 
                   <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-4">
-                    <h4 className="text-sm font-semibold text-emerald-950">{t.scanner.organicTitle}</h4>
-                    <ul className="mt-2 space-y-1.5 text-sm text-stone-700">
+                    <h4 className="flex items-center gap-2 text-sm font-semibold text-emerald-950">
+                      <Leaf className="h-4 w-4 shrink-0 text-[#2E7D32]" aria-hidden="true" />
+                      <span>{t.scanner.organicTitle}</span>
+                    </h4>
+                    <ul className="mt-2.5 space-y-2 text-sm text-stone-700">
                       {activeResult.organicTreatment.map((item, idx) => (
-                        <li key={idx}>• {item}</li>
+                        <li key={idx} className="flex items-start gap-2">
+                          <Sprout className="mt-0.5 h-4 w-4 shrink-0 text-[#2E7D32]" aria-hidden="true" />
+                          <span>{item}</span>
+                        </li>
                       ))}
                     </ul>
                   </div>
 
                   <div className="rounded-lg border border-stone-200 p-4">
-                    <h4 className="text-sm font-semibold text-stone-900">{t.scanner.chemicalTitle}</h4>
-                    <ul className="mt-2 space-y-1.5 text-sm text-stone-700">
+                    <h4 className="flex items-center gap-2 text-sm font-semibold text-stone-900">
+                      <FlaskConical className="h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+                      <span>{t.scanner.chemicalTitle}</span>
+                    </h4>
+                    <ul className="mt-2.5 space-y-2 text-sm text-stone-700">
                       {activeResult.chemicalTreatment.map((item, idx) => (
-                        <li key={idx}>• {item}</li>
+                        <li key={idx} className="flex items-start gap-2">
+                          <SprayCan className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+                          <span>{item}</span>
+                        </li>
                       ))}
                     </ul>
 
@@ -911,10 +939,16 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
                   </div>
 
                   <div className="rounded-lg border border-stone-200 p-4">
-                    <h4 className="text-sm font-semibold text-stone-900">{t.scanner.preventionTitle}</h4>
-                    <ul className="mt-2 space-y-1.5 text-sm text-stone-700">
+                    <h4 className="flex items-center gap-2 text-sm font-semibold text-stone-900">
+                      <ShieldCheck className="h-4 w-4 shrink-0 text-[#0F766E]" aria-hidden="true" />
+                      <span>{t.scanner.preventionTitle}</span>
+                    </h4>
+                    <ul className="mt-2.5 space-y-2 text-sm text-stone-700">
                       {activeResult.prevention.map((item, idx) => (
-                        <li key={idx}>• {item}</li>
+                        <li key={idx} className="flex items-start gap-2">
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E]" aria-hidden="true" />
+                          <span>{item}</span>
+                        </li>
                       ))}
                     </ul>
 

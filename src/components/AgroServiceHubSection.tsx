@@ -11,6 +11,8 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  Sprout,
+  Sun,
   Volume2,
 } from 'lucide-react';
 import {
@@ -255,11 +257,16 @@ export const AgroServiceHubSection: React.FC<AgroServiceHubSectionProps> = ({
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Heading + Auto-Update Schedule Strip */}
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl">
-            <h2 className="text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl text-balance">
-              {l.sectionTitle}
-            </h2>
-            <p className="mt-2 text-sm sm:text-base text-stone-600">{l.sectionSubtitle}</p>
+          <div className="flex max-w-2xl items-start gap-3.5">
+            <div className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#E8F5E9] text-[#1B5E20]">
+              <Sprout className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl text-balance">
+                {l.sectionTitle}
+              </h2>
+              <p className="mt-2 text-sm sm:text-base text-stone-600">{l.sectionSubtitle}</p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -345,8 +352,9 @@ export const AgroServiceHubSection: React.FC<AgroServiceHubSectionProps> = ({
                 </span>
               </div>
 
-              <h3 className="mt-3 text-lg font-bold text-stone-900">
-                {timeAdvisory.slotTitle[lang]}
+              <h3 className="mt-3 flex items-center gap-2 text-lg font-bold text-stone-900">
+                <Sun className="h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
+                <span>{timeAdvisory.slotTitle[lang]}</span>
               </h3>
               <p className="mt-1 text-xs sm:text-sm leading-relaxed text-stone-600">
                 {timeAdvisory.focusSummary[lang]}
@@ -419,6 +427,12 @@ export const AgroServiceHubSection: React.FC<AgroServiceHubSectionProps> = ({
             >
               {(['irrigation', 'rules', 'helpline'] as ReferenceTab[]).map((tabKey) => {
                 const isActive = activeTab === tabKey;
+                const TabIcon =
+                  tabKey === 'irrigation'
+                    ? Droplets
+                    : tabKey === 'rules'
+                    ? ShieldCheck
+                    : PhoneCall;
                 return (
                   <button
                     key={tabKey}
@@ -426,13 +440,14 @@ export const AgroServiceHubSection: React.FC<AgroServiceHubSectionProps> = ({
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => setActiveTab(tabKey)}
-                    className={`min-h-[42px] rounded-md px-2 py-1.5 text-center text-xs font-semibold leading-tight transition-colors ${
+                    className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-center text-xs font-semibold leading-tight transition-colors ${
                       isActive
                         ? 'bg-white text-emerald-950 shadow-xs'
                         : 'text-stone-700 hover:text-stone-950'
                     }`}
                   >
-                    {l.tabs[tabKey]}
+                    <TabIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{l.tabs[tabKey]}</span>
                   </button>
                 );
               })}

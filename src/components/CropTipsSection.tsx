@@ -1,5 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { Bookmark, ChevronDown, ChevronUp, Search, Sprout, Volume2 } from 'lucide-react';
+import {
+  Bookmark,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  FlaskConical,
+  ListChecks,
+  Search,
+  Sprout,
+  Volume2,
+} from 'lucide-react';
 import { useAudioPlayer } from '../context/AudioPlayerContext';
 import { Translations } from '../catalog/i18n';
 import { AppLanguage, CropTip } from '../types/agri';
@@ -54,11 +64,16 @@ export const CropTipsSection: React.FC<CropTipsSectionProps> = ({
     <section id="tips" className="scroll-mt-20 border-b border-stone-200 bg-white py-10 sm:py-12">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl">
-            <h2 className="text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl text-balance">
-              {t.tips.sectionTitle}
-            </h2>
-            <p className="mt-2 text-sm sm:text-base text-stone-600">{t.tips.sectionSubtitle}</p>
+          <div className="flex max-w-2xl items-start gap-3.5">
+            <div className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#E8F5E9] text-[#1B5E20]">
+              <Sprout className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl text-balance">
+                {t.tips.sectionTitle}
+              </h2>
+              <p className="mt-2 text-sm sm:text-base text-stone-600">{t.tips.sectionSubtitle}</p>
+            </div>
           </div>
 
           {/* Search & Interactive Filter Controls */}
@@ -157,18 +172,26 @@ export const CropTipsSection: React.FC<CropTipsSectionProps> = ({
                     {isExpanded && (
                       <div className="mt-4 space-y-3 border-t border-stone-200 pt-4">
                         <div>
-                          <h4 className="text-xs sm:text-sm font-semibold text-stone-800">{t.tips.stepsTitle}</h4>
-                          <ul className="mt-1.5 space-y-1.5 text-xs sm:text-sm leading-relaxed text-stone-700">
+                          <h4 className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-stone-800">
+                            <ListChecks className="h-4 w-4 shrink-0 text-[#2E7D32]" aria-hidden="true" />
+                            <span>{t.tips.stepsTitle}</span>
+                          </h4>
+                          <ul className="mt-2 space-y-2 text-xs sm:text-sm leading-relaxed text-stone-700">
                             {tip.steps[lang].map((step, i) => (
-                              <li key={i}>
-                                {i + 1}. {step}
+                              <li key={i} className="flex items-start gap-2">
+                                <CheckCircle2
+                                  className="mt-0.5 h-4 w-4 shrink-0 text-[#2E7D32]"
+                                  aria-hidden="true"
+                                />
+                                <span>{step}</span>
                               </li>
                             ))}
                           </ul>
                         </div>
                         <div className="border-t border-stone-200 pt-3">
-                          <h4 className="text-xs sm:text-sm font-semibold text-emerald-950">
-                            {t.tips.fertilizerTitle}
+                          <h4 className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-emerald-950">
+                            <FlaskConical className="h-4 w-4 shrink-0 text-[#4D6A1F]" aria-hidden="true" />
+                            <span>{t.tips.fertilizerTitle}</span>
                           </h4>
                           <p className="mt-1 text-xs sm:text-sm leading-relaxed text-stone-700">
                             {tip.fertilizerNote[lang]}

@@ -737,7 +737,7 @@ export const SOIL_AND_SPRAY_RULES: SoilAndSprayRule[] = [
       en: 'Pre-Harvest Safety Interval (PHI)',
     },
     detail: {
-      bn: 'সবজি বা ফলে রাসায়নিক স্প্রের পর ওষুধ ভেদে অন্তত ৭–১৪ দিন অপেক্ষা করে তবেই ফসল তুলুন ও বাজারে বিক্রি করুন।',
+      bn: 'সবজি বা ফলে রাসায়নিক স্প্রের পর ওষুধ ভেদে অন্তত ৭–১৪ দিন অপেক্ষা করে তবেই ফসল তুলুন ও খাওয়া বা সংরক্ষণ করুন।',
       hi: 'सब्जियों व फलों में रासायनिक छिड़काव के 7-14 दिन बाद ही तुड़ाई करें।',
       en: 'Always observe 7–14 day Pre-Harvest Interval after synthetic sprays before picking food crops.',
     },

@@ -364,3 +364,43 @@ export interface FarmerProfileData {
   farmArea: string;
   farmUnit: 'bigha' | 'decimal' | 'acre';
 }
+
+export type CropProfileIconKey =
+  | 'sprout'
+  | 'droplets'
+  | 'sun'
+  | 'leaf'
+  | 'bug'
+  | 'shield'
+  | 'spray'
+  | 'alert'
+  | 'check'
+  | 'clock'
+  | 'thermometer'
+  | 'wind'
+  | 'flask'
+  | 'eye'
+  | 'calendar';
+
+export interface CropExpertBullet {
+  iconKey: CropProfileIconKey;
+  visualCue: string;
+  text: string;
+}
+
+export interface CropExpertProfileData {
+  cropId: string;
+  cropName: string;
+  localIntroParagraph: string;
+  careSectionTitle: string;
+  careSummary: string;
+  careBullets: CropExpertBullet[];
+  diseaseSectionTitle: string;
+  diseaseSummary: string;
+  diseaseBullets: CropExpertBullet[];
+  audioSummary: string;
+  generatedAt: string;
+  language: AppLanguage;
+  source: 'ai' | 'offline-guide';
+}
+

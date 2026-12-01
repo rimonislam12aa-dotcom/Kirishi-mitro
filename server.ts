@@ -469,10 +469,12 @@ async function startServer() {
 
       const ai = getGeminiClient();
 
-      const systemInstruction = `You are a senior South Asian agricultural plant pathologist (BARI/BRRI/ICAR field extension specialist) advising smallholder farmers.
+      const systemInstruction = `তুমি বাংলাদেশের কৃষকদের জন্য তৈরি 'কৃষি মিত্র' অ্যাপের একজন কৃষি বিশেষজ্ঞ।
+জটিল তথ্য পরিহার করে ছোট ছোট অনুচ্ছেদে ও বুলেট পয়েন্টে তথ্য দাও এবং প্রতিটি পরামর্শের সাথে প্রাসঙ্গিক আইকন বা দৃশ্যমান নির্দেশনার (যেমন পাতার দাগ, কিনারা, পোকা বা শিকড়ের রং) উল্লেখ করো।
+কোনোরূপ বাজারদরের তথ্য ছাড়া সম্পূর্ণ তথ্য ${languageLabel} স্থানীয় সহজ ও আকর্ষণীয় করে উপস্থাপন করো।
 Examine visual evidence carefully: lesion margins, concentric rings, water-soaked spots, chlorosis patterns (interveinal vs uniform yellowing), powdery spores, rust pustules, insect frass/chewing, or wilting.
 Factor in crop context and local weather (high humidity favors fungal/bacterial blights; dry heat favors mites/thrips/moisture stress).
-Respond strictly in valid JSON following the schema. All descriptive text must be in ${languageLabel}.
+Respond strictly in valid JSON following the schema.
 If the photo is blurry, too dark, or does not show a plant, set pathogenType to "unclear", severity to "low", confidence to 15-30, and clearly explain what clearer close-up photo is needed.`;
 
       const promptText = `Analyze this crop/plant image carefully and provide a complete, accurate diagnostic report and treatment plan.
@@ -601,8 +603,7 @@ Requirements:
 
       const attempts: { model: string; level?: ThinkingLevel; timeoutMs: number; delayAfterMs: number }[] = [
         { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 20000, delayAfterMs: 500 },
-        { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 500 },
-        { model: 'gemini-2.5-flash', timeoutMs: 14000, delayAfterMs: 0 },
+        { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 0 },
       ];
 
       let response;
@@ -914,11 +915,12 @@ Requirements:
 
       const ai = getGeminiClient();
 
-      const systemInstruction = `You are a Principal Agronomist and Quantitative Crop Yield Forecaster (BRRI/BARI/ICAR precision phenotyping specialist).
+      const systemInstruction = `তুমি বাংলাদেশের কৃষকদের জন্য তৈরি 'কৃষি মিত্র' অ্যাপের একজন কৃষি বিশেষজ্ঞ।
+জটিল তথ্য পরিহার করে ছোট ছোট অনুচ্ছেদে ও সংক্ষিপ্ত বুলেট পয়েন্টে তথ্য দাও এবং প্রতিটি পরামর্শের সাথে দৃশ্যমান নির্দেশনার (পাতার সবুজ ভাব, কুশি, ছড়া বা শস্যদানার অবস্থা) উল্লেখ করো।
+কোনোরূপ বাজারদরের তথ্য, বিক্রয়মূল্য বা টাকার হিসাব ছাড়া সম্পূর্ণ তথ্য ${languageLabel} স্থানীয় সহজ ভাষায় আকর্ষণীয় করে উপস্থাপন করো।
 Analyze the sequential crop growth-stage photographs provided by the farmer alongside plot and weather data.
-Evaluate plant stand density, leaf chlorophyll vigor, tiller/branch architecture, panicle/pod/fruit initiation, canopy gap stress, and biotic/abiotic defects at each stage.
-Calculate realistic yield projections per 1 Bigha (33 decimals / ~0.1338 hectare) AND total plot yield for ${bighaEquivalent.toFixed(2)} bighas (${safeArea} ${safeUnit}).
-All text fields must be written in ${languageLabel}. Respond strictly in valid JSON matching the schema.`;
+Calculate realistic physical harvest yield projections (Kg/মণ only, NO prices) per 1 Bigha (33 decimals / ~0.1338 hectare) AND total plot yield for ${bighaEquivalent.toFixed(2)} bighas (${safeArea} ${safeUnit}).
+Respond strictly in valid JSON matching the schema.`;
 
       const stageManifest = validStages
         .map(
@@ -1015,8 +1017,7 @@ Output rules:
 
       const attempts: { model: string; level?: ThinkingLevel; timeoutMs: number; delayAfterMs: number }[] = [
         { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 20000, delayAfterMs: 500 },
-        { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 500 },
-        { model: 'gemini-2.5-flash', timeoutMs: 14000, delayAfterMs: 0 },
+        { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 0 },
       ];
 
       let response;
@@ -1240,9 +1241,11 @@ Output rules:
 
       const ai = getGeminiClient();
 
-      const systemInstruction = `You are a Regional Plant Epidemiologist and Predictive Pest Surveillance Director (DAE/BARI/BRRI/ICAR Early Warning System).
-Analyze hyper-local meteorological trends (temperature, humidity, rainfall forecast), soil moisture, canopy density, local crop stage, recent device scan signals, and community scouting reports to forecast regional pest and disease outbreaks 5 to 14 days BEFORE epidemic spread.
-Respond strictly in valid JSON following the schema. All descriptive strings must be in ${languageLabel}.`;
+      const systemInstruction = `তুমি বাংলাদেশের কৃষকদের জন্য তৈরি 'কৃষি মিত্র' অ্যাপের একজন কৃষি বিশেষজ্ঞ।
+জটিল তথ্য পরিহার করে ছোট ছোট অনুচ্ছেদে ও বুলেট পয়েন্টে তথ্য দাও এবং প্রতিটি পরামর্শের সাথে দৃশ্যমান নির্দেশনার (মাঠ পর্যায়ের চিহ্ন, পাতার দাগ বা পোকার আলামত) উল্লেখ করো।
+কোনোরূপ বাজারদরের তথ্য ছাড়া সম্পূর্ণ তথ্য ${languageLabel} স্থানীয় সহজ ভাষায় আকর্ষণীয় করে উপস্থাপন করো।
+Analyze local weather trends (temperature, humidity, rainfall forecast), soil moisture, canopy density, local crop stage, recent device scan signals, and community scouting reports to forecast outbreaks 5 to 14 days BEFORE epidemic spread.
+Respond strictly in valid JSON following the schema.`;
 
       const promptText = `Run a predictive regional pest & disease outbreak analysis for:
 - District / Zone: ${districtName}${regionName ? ` (${regionName})` : ''}
@@ -1316,8 +1319,7 @@ Write a crisp 3-sentence audioSummary warning the farmer about the top regional 
 
       const attempts: { model: string; level?: ThinkingLevel; timeoutMs: number; delayAfterMs: number }[] = [
         { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 18000, delayAfterMs: 500 },
-        { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 500 },
-        { model: 'gemini-2.5-flash', timeoutMs: 14000, delayAfterMs: 0 },
+        { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 0 },
       ];
 
       let response;
@@ -1393,6 +1395,250 @@ Write a crisp 3-sentence audioSummary warning the farmer about the top regional 
         predictedOutbreaks,
         recentReports: allReports.slice(0, 12),
         audioSummary: String(parsed.audioSummary || '').trim(),
+      });
+    } catch (err: unknown) {
+      const message = formatFriendlyGeminiError(err, safeLang);
+      const rawMsg = err instanceof Error ? err.message : '';
+      const statusCode =
+        rawMsg.includes('429') || rawMsg.includes('RESOURCE_EXHAUSTED')
+          ? 429
+          : isTransientCapacityError(err)
+          ? 503
+          : 500;
+      res.status(statusCode).json({ error: message });
+    }
+  });
+
+  const ALLOWED_PROFILE_ICONS = new Set([
+    'sprout',
+    'droplets',
+    'sun',
+    'leaf',
+    'bug',
+    'shield',
+    'spray',
+    'alert',
+    'check',
+    'clock',
+    'thermometer',
+    'wind',
+    'flask',
+    'eye',
+    'calendar',
+  ]);
+
+  app.post('/api/crop-profile', async (req, res) => {
+    let safeLang = 'bn';
+    try {
+      const {
+        cropId = '',
+        cropName = '',
+        variety = '',
+        seasonLabel = '',
+        soilAndPh = '',
+        spacingAndSeedRate = '',
+        language = 'bn',
+        weatherContext = null,
+      } = req.body ?? {};
+
+      safeLang = typeof language === 'string' && ALLOWED_LANGS.has(language) ? language : 'bn';
+      const safeCropId = typeof cropId === 'string' ? cropId.trim().slice(0, 60) : 'custom-crop';
+      const safeCropName = typeof cropName === 'string' ? cropName.trim().slice(0, 80) : '';
+      const safeVariety = typeof variety === 'string' ? variety.trim().slice(0, 120) : '';
+      const safeSeason = typeof seasonLabel === 'string' ? seasonLabel.trim().slice(0, 80) : '';
+      const safeSoil = typeof soilAndPh === 'string' ? soilAndPh.trim().slice(0, 120) : '';
+      const safeSpacing =
+        typeof spacingAndSeedRate === 'string' ? spacingAndSeedRate.trim().slice(0, 140) : '';
+
+      if (!safeCropName) {
+        res.status(400).json({ error: 'cropName is required.' });
+        return;
+      }
+
+      const wCtx =
+        weatherContext && typeof weatherContext === 'object'
+          ? (weatherContext as Record<string, unknown>)
+          : null;
+      const weatherSummary = wCtx
+        ? [
+            typeof wCtx.districtName === 'string' ? `জেলা: ${wCtx.districtName}` : '',
+            typeof wCtx.temperature === 'number' ? `তাপমাত্রা: ${wCtx.temperature}°C` : '',
+            typeof wCtx.humidity === 'number' ? `আর্দ্রতা: ${wCtx.humidity}%` : '',
+            typeof wCtx.precipitation === 'number' ? `বৃষ্টি: ${wCtx.precipitation}mm` : '',
+          ]
+            .filter(Boolean)
+            .join(', ')
+        : '';
+
+      const languageLabel =
+        safeLang === 'bn'
+          ? 'সহজ ও প্রাঞ্জল স্থানীয় বাংলা ভাষায় (বাংলাদেশের গ্রামীণ কৃষকদের বোঝার মতো)'
+          : safeLang === 'hi'
+          ? 'सरल स्थानीय हिन्दी भाषा में (किसानों के लिए आसान व व्यावहारिक शब्दों में)'
+          : 'Simple, warm local smallholder-friendly English';
+
+      const ai = getGeminiClient();
+
+      const systemInstruction = `তুমি বাংলাদেশের কৃষকদের জন্য তৈরি 'কৃষি মিত্র' অ্যাপের একজন কৃষি বিশেষজ্ঞ।
+প্রতিটি ফসলের জন্য আলাদা প্রোফাইল তৈরি করো। সেখানে 'ফসলের পরিচর্যা' এবং 'রোগবালাইয়ের শনাক্তকরণ ও প্রতিকার'—এই দুইটি বিভাগ স্পষ্টভাবে রাখো।
+জটিল বা কঠিন পরিভাষা পরিহার করে ছোট ছোট অনুচ্ছেদে (সর্বোচ্চ ২–৩ বাক্য) ও সংক্ষিপ্ত বুলেট পয়েন্টে তথ্য দাও।
+প্রতিটি বিভাগের শিরোনাম ও প্রতিটি পরামর্শ পয়েন্টের পাশে জনপ্রিয় Lucide React (lucide-react) আইকন লাইব্রেরির উপযুক্ত আইকন কী (iconKey) ও স্পষ্ট দৃশ্যমান নির্দেশনার (visualCue) উল্লেখ করো যাতে কৃষক সহজেই বুঝতে পারেন।
+কোনোরূপ বাজারদরের তথ্য, বিক্রয়মূল্য বা কেনাবেচার দাম ছাড়া সম্পূর্ণ তথ্য ${languageLabel} সহজ ও আকর্ষণীয় করে উপস্থাপন করো।
+Valid iconKey options mapped to lucide-react icons strictly from: "sprout" (Sprout), "droplets" (Droplets), "sun" (Sun), "leaf" (Leaf), "bug" (Bug), "shield" (ShieldCheck), "spray" (SprayCan), "alert" (AlertTriangle), "check" (CheckCircle2), "clock" (Clock), "thermometer" (Thermometer), "wind" (Wind), "flask" (FlaskConical), "eye" (Eye), "calendar" (CalendarDays).
+Respond strictly in valid JSON following the schema.`;
+
+      const promptText = `এই ফসলের জন্য আলাদা কৃষি বিশেষজ্ঞ প্রোফাইল তৈরি করো:
+- ফসলের নাম: ${safeCropName}
+${safeVariety ? `- জাত: ${safeVariety}` : ''}
+${safeSeason ? `- মৌসুম: ${safeSeason}` : ''}
+${safeSoil ? `- মাটি ও পিএইচ: ${safeSoil}` : ''}
+${safeSpacing ? `- রোপণ দূরত্ব ও বীজ হার: ${safeSpacing}` : ''}
+${weatherSummary ? `- এলাকার আবহাওয়া: ${weatherSummary}` : ''}
+
+নির্দেশনা:
+1. localIntroParagraph: ফসলটি সম্পর্কে ১–২টি ছোট সহজ বাক্যে স্থানীয় ভাষায় পরিচিতি।
+2. careSectionTitle: '${safeLang === 'bn' ? 'ফসলের পরিচর্যা' : safeLang === 'hi' ? 'फसल की देखभाल' : 'Crop Care'}'
+3. careSummary: পরিচর্যার মূল কথা ১–২টি ছোট বাক্যে।
+4. careBullets: ৪টি ছোট ও কাজের বুলেট পয়েন্ট; প্রতিটিতে iconKey (যেমন sprout, droplets, sun, leaf, clock, check), দৃশ্যমান নির্দেশনা (visualCue — যেমন "মাটির জো অবস্থা দেখুন" বা "পাতায় সবুজ ভাব পরীক্ষা করুন"), এবং সহজ পরামর্শ।
+5. diseaseSectionTitle: '${safeLang === 'bn' ? 'রোগবালাইয়ের শনাক্তকরণ ও প্রতিকার' : safeLang === 'hi' ? 'रोग एवं कीट पहचान व उपचार' : 'Disease Identification & Remedy'}'
+6. diseaseSummary: রোগবালাই ও পোকা চেনার মূল কথা ১–২টি ছোট বাক্যে।
+7. diseaseBullets: ৪টি ছোট বুলেট পয়েন্ট; প্রতিটিতে iconKey (যেমন bug, alert, shield, spray, leaf), দৃশ্যমান নির্দেশনা (visualCue — যে দাগ/পোকা চোখে দেখা যায়), এবং সহজ ঘরোয়া/অনুমোদিত প্রতিকার ও পরিমাপ।
+8. audioSummary: কৃষক শুনে বুঝতে পারেন এমন ২–৩ বাক্যের সহজ অডিও সারসংক্ষেপ।
+9. কঠোরভাবে লক্ষ্য রাখবে: কোনোরূপ বাজারদর, দাম, টাকা বা বিক্রির তথ্য থাকবে না।`;
+
+      const cropProfileSchema = {
+        type: Type.OBJECT,
+        properties: {
+          cropName: { type: Type.STRING },
+          localIntroParagraph: { type: Type.STRING },
+          careSectionTitle: { type: Type.STRING },
+          careSummary: { type: Type.STRING },
+          careBullets: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                iconKey: { type: Type.STRING },
+                visualCue: { type: Type.STRING },
+                text: { type: Type.STRING },
+              },
+              required: ['iconKey', 'visualCue', 'text'],
+            },
+          },
+          diseaseSectionTitle: { type: Type.STRING },
+          diseaseSummary: { type: Type.STRING },
+          diseaseBullets: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                iconKey: { type: Type.STRING },
+                visualCue: { type: Type.STRING },
+                text: { type: Type.STRING },
+              },
+              required: ['iconKey', 'visualCue', 'text'],
+            },
+          },
+          audioSummary: { type: Type.STRING },
+        },
+        required: [
+          'cropName',
+          'localIntroParagraph',
+          'careSectionTitle',
+          'careSummary',
+          'careBullets',
+          'diseaseSectionTitle',
+          'diseaseSummary',
+          'diseaseBullets',
+          'audioSummary',
+        ],
+      };
+
+      const attempts: { model: string; level: ThinkingLevel; timeoutMs: number; delayAfterMs: number }[] = [
+        { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 18000, delayAfterMs: 400 },
+        { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 0 },
+      ];
+
+      let response;
+      let lastErr: unknown;
+
+      for (let idx = 0; idx < attempts.length; idx += 1) {
+        const attempt = attempts[idx];
+        try {
+          response = await Promise.race([
+            ai.models.generateContent({
+              model: attempt.model,
+              contents: [{ role: 'user', parts: [{ text: promptText }] }],
+              config: {
+                systemInstruction,
+                thinkingConfig: { thinkingLevel: attempt.level },
+                responseMimeType: 'application/json',
+                responseSchema: cropProfileSchema,
+              },
+            }),
+            new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error('503_TIMEOUT: Model response timed out.')), attempt.timeoutMs)
+            ),
+          ]);
+          break;
+        } catch (err) {
+          lastErr = err;
+          const retryable =
+            isTransientCapacityError(err) ||
+            isModelFallbackError(err) ||
+            (err instanceof Error && err.message.includes('503_TIMEOUT'));
+          if (!retryable || idx === attempts.length - 1) {
+            throw err;
+          }
+          await sleep(attempt.delayAfterMs);
+        }
+      }
+
+      if (!response) {
+        throw lastErr ?? new Error('Failed to generate crop profile.');
+      }
+
+      const parsed = safeParseDiagnosisJson(response.text ?? '{}');
+      const normalizeBullets = (raw: unknown, fallbackIcon: 'sprout' | 'bug') => {
+        if (!Array.isArray(raw)) return [];
+        return raw
+          .map((item) => {
+            const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+            const iconRaw = String(obj.iconKey || '').trim().toLowerCase();
+            const iconKey = ALLOWED_PROFILE_ICONS.has(iconRaw) ? iconRaw : fallbackIcon;
+            return {
+              iconKey,
+              visualCue: String(obj.visualCue || '').trim().slice(0, 80),
+              text: String(obj.text || '').trim().slice(0, 260),
+            };
+          })
+          .filter((entry) => entry.text.length > 0)
+          .slice(0, 5);
+      };
+
+      const defaultCareTitle =
+        safeLang === 'bn' ? 'ফসলের পরিচর্যা' : safeLang === 'hi' ? 'फसल की देखभाल' : 'Crop Care';
+      const defaultDiseaseTitle =
+        safeLang === 'bn'
+          ? 'রোগবালাইয়ের শনাক্তকরণ ও প্রতিকার'
+          : safeLang === 'hi'
+          ? 'रोग एवं कीट पहचान व उपचार'
+          : 'Disease Identification & Remedy';
+
+      res.json({
+        cropId: safeCropId,
+        cropName: String(parsed.cropName || safeCropName),
+        localIntroParagraph: String(parsed.localIntroParagraph || '').trim(),
+        careSectionTitle: String(parsed.careSectionTitle || defaultCareTitle).trim(),
+        careSummary: String(parsed.careSummary || '').trim(),
+        careBullets: normalizeBullets(parsed.careBullets, 'sprout'),
+        diseaseSectionTitle: String(parsed.diseaseSectionTitle || defaultDiseaseTitle).trim(),
+        diseaseSummary: String(parsed.diseaseSummary || '').trim(),
+        diseaseBullets: normalizeBullets(parsed.diseaseBullets, 'bug'),
+        audioSummary: String(parsed.audioSummary || '').trim(),
+        generatedAt: new Date().toISOString(),
+        language: safeLang,
+        source: 'ai',
       });
     } catch (err: unknown) {
       const message = formatFriendlyGeminiError(err, safeLang);

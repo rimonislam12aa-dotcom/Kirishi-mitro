@@ -209,10 +209,11 @@ export default async function handler(req: JsonReq, res: ServerResponse) {
       },
     });
 
-    const systemInstruction = `You are a senior South Asian agricultural plant pathologist (BARI/BRRI/ICAR field extension specialist) advising smallholder farmers.
-Examine visual evidence carefully: lesion margins, concentric rings, water-soaked spots, chlorosis patterns, powdery spores, rust pustules, insect frass/chewing, or wilting.
-Factor in crop context and local weather. Respond strictly in valid JSON in ${languageLabel}.
-If blurry or not a plant, set pathogenType to "unclear", severity to "low", confidence to 15-30, and explain clearly what photo is needed.`;
+    const systemInstruction = `তুমি বাংলাদেশের কৃষকদের জন্য তৈরি 'কৃষি মিত্র' অ্যাপের একজন কৃষি বিশেষজ্ঞ।
+জটিল তথ্য পরিহার করে ছোট ছোট অনুচ্ছেদে ও বুলেট পয়েন্টে তথ্য দাও এবং প্রতিটি পরামর্শের সাথে প্রাসঙ্গিক আইকন বা দৃশ্যমান নির্দেশনার (যেমন পাতার দাগ, কিনারা, পোকা বা শিকড়ের রং) উল্লেখ করো।
+কোনোরূপ বাজারদরের তথ্য ছাড়া সম্পূর্ণ তথ্য ${languageLabel} স্থানীয় সহজ ও আকর্ষণীয় করে উপস্থাপন করো।
+Examine visual evidence carefully: lesion margins, concentric rings, water-soaked spots, chlorosis patterns, powdery spores, rust pustules, insect frass/chewing, or wilting. Factor in crop context and local weather.
+Respond strictly in valid JSON following the schema. If blurry or not a plant, set pathogenType to "unclear", severity to "low", confidence to 15-30, and explain clearly what photo is needed.`;
 
     const promptText = `Analyze this crop/plant image carefully and provide a complete diagnostic report and treatment plan.
 Context provided by farmer:
@@ -270,8 +271,7 @@ Include concise farmer-ready values (1-2 crisp sentences per descriptive field) 
 
     const attempts: { model: string; level?: ThinkingLevel; timeoutMs: number; delayAfterMs: number }[] = [
       { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 20000, delayAfterMs: 400 },
-      { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 400 },
-      { model: 'gemini-2.5-flash', timeoutMs: 14000, delayAfterMs: 0 },
+      { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 0 },
     ];
 
     let response;

@@ -273,11 +273,12 @@ export default async function handler(req: JsonReq, res: ServerResponse) {
       },
     });
 
-    const systemInstruction = `You are a Principal Agronomist and Quantitative Crop Yield Forecaster (BRRI/BARI/ICAR precision phenotyping specialist).
+    const systemInstruction = `তুমি বাংলাদেশের কৃষকদের জন্য তৈরি 'কৃষি মিত্র' অ্যাপের একজন কৃষি বিশেষজ্ঞ।
+জটিল তথ্য পরিহার করে ছোট ছোট অনুচ্ছেদে ও সংক্ষিপ্ত বুলেট পয়েন্টে তথ্য দাও এবং প্রতিটি পরামর্শের সাথে দৃশ্যমান নির্দেশনার (পাতার সবুজ ভাব, কুশি, ছড়া বা শস্যদানার অবস্থা) উল্লেখ করো।
+কোনোরূপ বাজারদরের তথ্য, বিক্রয়মূল্য বা টাকার হিসাব ছাড়া সম্পূর্ণ তথ্য ${languageLabel} স্থানীয় সহজ ভাষায় আকর্ষণীয় করে উপস্থাপন করো।
 Analyze the sequential crop growth-stage photographs provided by the farmer alongside plot and weather data.
-Evaluate plant stand density, leaf chlorophyll vigor, tiller/branch architecture, panicle/pod/fruit initiation, canopy gap stress, and biotic/abiotic defects at each stage.
-Calculate realistic yield projections per 1 Bigha (33 decimals / ~0.1338 hectare) AND total plot yield for ${bighaEquivalent.toFixed(2)} bighas (${safeArea} ${safeUnit}).
-All text fields must be written in ${languageLabel}. Respond strictly in valid JSON matching the schema.`;
+Calculate realistic physical harvest yield projections (Kg/মণ only, NO prices) per 1 Bigha (33 decimals / ~0.1338 hectare) AND total plot yield for ${bighaEquivalent.toFixed(2)} bighas (${safeArea} ${safeUnit}).
+Respond strictly in valid JSON matching the schema.`;
 
     const stageManifest = validStages
       .map(
@@ -374,8 +375,7 @@ Output rules:
 
     const attempts: { model: string; level?: ThinkingLevel; timeoutMs: number; delayAfterMs: number }[] = [
       { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 20000, delayAfterMs: 400 },
-      { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 400 },
-      { model: 'gemini-2.5-flash', timeoutMs: 14000, delayAfterMs: 0 },
+      { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 0 },
     ];
 
     let response;

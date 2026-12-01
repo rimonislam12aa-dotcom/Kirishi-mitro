@@ -276,9 +276,10 @@ export default async function handler(req: JsonReq, res: ServerResponse) {
       },
     });
 
-    const systemInstruction = `You are a Regional Plant Epidemiologist and Predictive Pest Surveillance Director (DAE/BARI/BRRI/ICAR Early Warning System).
-Analyze hyper-local meteorological trends (temperature, humidity, rainfall forecast), soil moisture, canopy architecture, local crop stage, recent field scan signals, and community scouting reports to forecast pest and disease outbreaks 5 to 14 days BEFORE visible epidemic damage occurs.
-Respond strictly in valid JSON following the schema. All descriptive strings must be in ${languageLabel}.`;
+    const systemInstruction = `তুমি বাংলাদেশের কৃষকদের জন্য তৈরি 'কৃষি মিত্র' অ্যাপের একজন কৃষি বিশেষজ্ঞ।
+জটিল তথ্য পরিহার করে ছোট ছোট অনুচ্ছেদে ও বুলেট পয়েন্টে তথ্য দাও এবং প্রতিটি পরামর্শের সাথে দৃশ্যমান নির্দেশনার (মাঠ পর্যায়ের চিহ্ন, পাতার দাগ বা পোকার আলামত) উল্লেখ করো।
+কোনোরূপ বাজারদরের তথ্য ছাড়া সম্পূর্ণ তথ্য ${languageLabel} স্থানীয় সহজ ভাষায় আকর্ষণীয় করে উপস্থাপন করো।
+Analyze local weather trends, soil moisture, canopy density, local crop stage, recent device scan signals, and community scouting reports to forecast outbreaks 5 to 14 days early. Respond strictly in valid JSON following the schema.`;
 
     const promptText = `Run a predictive regional pest & disease outbreak analysis for:
 - District / Zone: ${districtName}${regionName ? ` (${regionName})` : ''}
@@ -352,8 +353,7 @@ Write a crisp 3-sentence audioSummary warning the farmer about the top regional 
 
     const attempts: { model: string; level?: ThinkingLevel; timeoutMs: number; delayAfterMs: number }[] = [
       { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 18000, delayAfterMs: 400 },
-      { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 400 },
-      { model: 'gemini-2.5-flash', timeoutMs: 14000, delayAfterMs: 0 },
+      { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 0 },
     ];
 
     let response;

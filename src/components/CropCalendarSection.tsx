@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Calendar,
+  CalendarDays,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -10,7 +11,9 @@ import {
   ChevronUp,
   Circle,
   Clock,
+  FlaskConical,
   Layers,
+  ListChecks,
   Sprout,
   Volume2,
 } from 'lucide-react';
@@ -22,11 +25,13 @@ import {
 } from '../catalog/cropCalendarData';
 import { Translations } from '../catalog/i18n';
 import { SEED_CROP_TIPS } from '../catalog/seedData';
-import { AppLanguage, CropCalendarItem, CropTip } from '../types/agri';
+import { AppLanguage, CropCalendarItem, CropTip, WeatherCacheRecord } from '../types/agri';
+import { CropExpertProfileCard } from './CropExpertProfileCard';
 
 interface CropCalendarSectionProps {
   t: Translations;
   lang: AppLanguage;
+  weather?: WeatherCacheRecord | null;
   selectedCropId?: string;
   onSelectCropId?: (id: string) => void;
   plantingDate?: string;
@@ -193,11 +198,11 @@ const COPY: Record<
 > = {
   bn: {
     step1Label: '১. ফসল নির্বাচন (সব কার্ড)',
-    step2Label: '২. ফসলের নির্দিষ্ট সময়সূচি ও ধাপ পেজ',
+    step2Label: '২. ফসলের প্রোফাইল ও সময়সূচি',
     allSeasons: 'সব মৌসুম',
     seasonFilterLabel: 'মৌসুম অনুযায়ী ফিল্টার',
     monthSpotlightTitle: 'মাসভিত্তিক তাৎক্ষণিক পরামর্শ',
-    openCropPageBtn: 'সময়সূচি ও ধাপ দেখুন',
+    openCropPageBtn: 'প্রোফাইল ও সময়সূচি দেখুন',
     backToDirectoryBtn: 'সব ফসলের তালিকায় ফিরুন',
     prevCropBtn: 'আগের ফসল',
     nextCropBtn: 'পরবর্তী ফসল',
@@ -218,11 +223,11 @@ const COPY: Record<
   },
   hi: {
     step1Label: '1. फसल चुनें (सभी कार्ड)',
-    step2Label: '2. फसल का अलग शेड्यूल व चरण पेज',
+    step2Label: '2. फसल प्रोफ़ाइल व शेड्यूल',
     allSeasons: 'सभी मौसम',
     seasonFilterLabel: 'मौसम के अनुसार चुनें',
     monthSpotlightTitle: 'महीने के अनुसार त्वरित सलाह',
-    openCropPageBtn: 'शेड्यूल व चरण देखें',
+    openCropPageBtn: 'प्रोफ़ाइल व शेड्यूल देखें',
     backToDirectoryBtn: 'सभी फसलों की सूची पर लौटें',
     prevCropBtn: 'पिछली फसल',
     nextCropBtn: 'अगली फसल',
@@ -243,11 +248,11 @@ const COPY: Record<
   },
   en: {
     step1Label: '1. Choose Crop (Directory)',
-    step2Label: '2. Dedicated Crop Schedule & Stage Page',
+    step2Label: '2. Crop Profile & Schedule',
     allSeasons: 'All Seasons',
     seasonFilterLabel: 'Filter by Season',
     monthSpotlightTitle: 'This Month Spotlight',
-    openCropPageBtn: 'Open Crop Schedule',
+    openCropPageBtn: 'Open Profile & Schedule',
     backToDirectoryBtn: 'Back to All Crops',
     prevCropBtn: 'Prev Crop',
     nextCropBtn: 'Next Crop',
@@ -271,6 +276,7 @@ const COPY: Record<
 export const CropCalendarSection: React.FC<CropCalendarSectionProps> = ({
   t,
   lang,
+  weather = null,
   selectedCropId: controlledCropId,
   onSelectCropId,
   plantingDate: controlledPlantingDate,
@@ -465,16 +471,21 @@ export const CropCalendarSection: React.FC<CropCalendarSectionProps> = ({
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Section Title + Sequential 2-Step Breadcrumb Bar */}
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-3xl">
-            <p className="text-xs font-bold tracking-wide text-[#4D6A1F] uppercase">
-              {t.nav.calendar}
-            </p>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl text-balance">
-              {t.calendar.sectionTitle}
-            </h2>
-            <p className="mt-2 text-sm sm:text-base text-zinc-600">
-              {t.calendar.sectionSubtitle}
-            </p>
+          <div className="flex max-w-3xl items-start gap-3.5">
+            <div className="mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#E8F5E9] text-[#1B5E20]">
+              <CalendarDays className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <div>
+              <p className="text-xs font-bold tracking-wide text-[#4D6A1F] uppercase">
+                {t.nav.calendar}
+              </p>
+              <h2 className="mt-1 text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl text-balance">
+                {t.calendar.sectionTitle}
+              </h2>
+              <p className="mt-2 text-sm sm:text-base text-zinc-600">
+                {t.calendar.sectionSubtitle}
+              </p>
+            </div>
           </div>
 
           {/* Step-by-step Navigation Breadcrumb Pills */}
@@ -784,6 +795,9 @@ export const CropCalendarSection: React.FC<CropCalendarSectionProps> = ({
               </div>
             </div>
 
+            {/* প্রতিটি ফসলের আলাদা প্রোফাইল: ফসলের পরিচর্যা + রোগবালাইয়ের শনাক্তকরণ ও প্রতিকার */}
+            <CropExpertProfileCard crop={selectedCrop} lang={lang} weather={weather} />
+
             {/* Crop Overview + Sowing Date Calculator Card & Stage Navigator Grid */}
             <div className="grid gap-6 lg:grid-cols-12">
               {/* Left 5 Cols: Dedicated Crop Metadata & Sowing Schedule */}
@@ -866,7 +880,10 @@ export const CropCalendarSection: React.FC<CropCalendarSectionProps> = ({
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-4">
                     <div>
-                      <h3 className="text-base font-bold text-zinc-900">{c.stageStepperHeading}</h3>
+                      <h3 className="flex items-center gap-2 text-base font-bold text-zinc-900">
+                        <ListChecks className="h-5 w-5 shrink-0 text-[#2E7D32]" aria-hidden="true" />
+                        <span>{c.stageStepperHeading}</span>
+                      </h3>
                       <p className="mt-0.5 text-xs text-zinc-500">
                         {selectedCrop.cropName[lang]} · {scheduleCalculation.milestones.length}{' '}
                         {c.stagesCountSuffix}
@@ -1092,8 +1109,9 @@ export const CropCalendarSection: React.FC<CropCalendarSectionProps> = ({
 
                 <div className="mt-4 grid gap-5 md:grid-cols-12">
                   <div className="md:col-span-7">
-                    <h4 className="text-xs font-bold uppercase tracking-wide text-zinc-600">
-                      {t.tips.stepsTitle}
+                    <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-zinc-600">
+                      <Sprout className="h-4 w-4 shrink-0 text-[#2E7D32]" aria-hidden="true" />
+                      <span>{t.tips.stepsTitle}</span>
                     </h4>
                     <ol className="mt-2 space-y-2 text-xs sm:text-sm leading-relaxed text-zinc-700">
                       {linkedCropTip.steps[lang].map((stepText, idx) => (
@@ -1108,8 +1126,9 @@ export const CropCalendarSection: React.FC<CropCalendarSectionProps> = ({
                   </div>
 
                   <div className="md:col-span-5 rounded-xl border border-[#4D6A1F]/20 bg-[#F8F9F7] p-4">
-                    <h4 className="text-xs font-bold uppercase tracking-wide text-[#4D6A1F]">
-                      {t.tips.fertilizerTitle}
+                    <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#4D6A1F]">
+                      <FlaskConical className="h-4 w-4 shrink-0 text-[#4D6A1F]" aria-hidden="true" />
+                      <span>{t.tips.fertilizerTitle}</span>
                     </h4>
                     <p className="mt-2 text-xs sm:text-sm leading-relaxed text-zinc-800">
                       {linkedCropTip.fertilizerNote[lang]}
@@ -1154,7 +1173,10 @@ export const CropCalendarSection: React.FC<CropCalendarSectionProps> = ({
         <div className="mt-6 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-6 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-bold text-zinc-900">{t.calendar.matrixTitle}</h3>
+              <h3 className="flex items-center gap-2 text-base font-bold text-zinc-900">
+                <CalendarDays className="h-5 w-5 shrink-0 text-[#2E7D32]" aria-hidden="true" />
+                <span>{t.calendar.matrixTitle}</span>
+              </h3>
               {showFullMatrix && (
                 <div className="mt-1.5 flex items-center gap-4 text-xs text-zinc-700">
                   <span className="inline-flex items-center gap-1.5">

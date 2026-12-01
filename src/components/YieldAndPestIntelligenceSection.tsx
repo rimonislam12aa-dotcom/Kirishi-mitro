@@ -5,9 +5,14 @@ import {
   BarChart3,
   Camera,
   CheckCircle2,
+  CloudSun,
+  Eye,
+  History,
+  ListChecks,
   MapPin,
   Radar,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Sprout,
   Trash2,
@@ -1488,7 +1493,10 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
                     {/* Weather Impact */}
                     {activeYield.weatherImpactSummary && (
                       <div className="rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs text-stone-700">
-                        <p className="font-bold text-stone-900">{c.weatherImpactTitle}</p>
+                        <p className="flex items-center gap-1.5 font-bold text-stone-900">
+                          <CloudSun className="h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+                          <span>{c.weatherImpactTitle}</span>
+                        </p>
                         <p className="mt-1 leading-relaxed">{activeYield.weatherImpactSummary}</p>
                       </div>
                     )}
@@ -1496,8 +1504,11 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
                     {/* Drivers & Bottlenecks */}
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3">
-                        <h4 className="text-xs font-bold text-emerald-950">{c.driversTitle}</h4>
-                        <ul className="mt-1.5 space-y-1 text-xs text-stone-700">
+                        <h4 className="flex items-center gap-1.5 text-xs font-bold text-emerald-950">
+                          <TrendingUp className="h-4 w-4 shrink-0 text-[#2E7D32]" aria-hidden="true" />
+                          <span>{c.driversTitle}</span>
+                        </h4>
+                        <ul className="mt-1.5 space-y-1.5 text-xs text-stone-700">
                           {activeYield.yieldDrivers.map((d, i) => (
                             <li key={i} className="flex items-start gap-1.5">
                               <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-800" />
@@ -1508,8 +1519,11 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
                       </div>
 
                       <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-3">
-                        <h4 className="text-xs font-bold text-amber-950">{c.bottlenecksTitle}</h4>
-                        <ul className="mt-1.5 space-y-1 text-xs text-stone-700">
+                        <h4 className="flex items-center gap-1.5 text-xs font-bold text-amber-950">
+                          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                          <span>{c.bottlenecksTitle}</span>
+                        </h4>
+                        <ul className="mt-1.5 space-y-1.5 text-xs text-stone-700">
                           {activeYield.yieldBottlenecks.map((b, i) => (
                             <li key={i} className="flex items-start gap-1.5">
                               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
@@ -1522,12 +1536,18 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
 
                     {/* Pre-Harvest Booster Action Plan */}
                     <div className="rounded-xl border border-stone-200 bg-stone-50 p-3.5">
-                      <h4 className="text-xs font-bold text-stone-900">{c.boosterPlanTitle}</h4>
-                      <ol className="mt-2 list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-stone-700">
+                      <h4 className="flex items-center gap-1.5 text-xs font-bold text-stone-900">
+                        <ListChecks className="h-4 w-4 shrink-0 text-[#2E7D32]" aria-hidden="true" />
+                        <span>{c.boosterPlanTitle}</span>
+                      </h4>
+                      <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-stone-700">
                         {activeYield.boosterActionPlan.map((step, idx) => (
-                          <li key={idx}>{step}</li>
+                          <li key={idx} className="flex items-start gap-1.5">
+                            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2E7D32]" aria-hidden="true" />
+                            <span>{step}</span>
+                          </li>
                         ))}
-                      </ol>
+                      </ul>
                     </div>
                   </div>
                 ) : (
@@ -1544,7 +1564,10 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
 
             {/* Saved Yield Forecast History (Offline IndexedDB) */}
             <div className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-6">
-              <h3 className="text-sm font-bold text-stone-900">{c.savedForecastsTitle}</h3>
+              <h3 className="flex items-center gap-2 text-sm font-bold text-stone-900">
+                <History className="h-4 w-4 shrink-0 text-[#2E7D32]" aria-hidden="true" />
+                <span>{c.savedForecastsTitle}</span>
+              </h3>
               {savedYields.length === 0 ? (
                 <p className="mt-2 text-xs text-stone-500">{c.noSavedForecasts}</p>
               ) : (
@@ -1917,13 +1940,19 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
                   {/* Weather & Scouting Context */}
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="rounded-xl border border-stone-200 bg-stone-50 p-3.5 text-xs">
-                      <p className="font-bold text-stone-900">{c.weatherTriggerTitle}</p>
+                      <p className="flex items-center gap-1.5 font-bold text-stone-900">
+                        <CloudSun className="h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+                        <span>{c.weatherTriggerTitle}</span>
+                      </p>
                       <p className="mt-1 leading-relaxed text-stone-700">
                         {radarResult.weatherTriggerSummary}
                       </p>
                     </div>
                     <div className="rounded-xl border border-stone-200 bg-stone-50 p-3.5 text-xs">
-                      <p className="font-bold text-stone-900">{c.scoutingSummaryTitle}</p>
+                      <p className="flex items-center gap-1.5 font-bold text-stone-900">
+                        <Eye className="h-4 w-4 shrink-0 text-[#2E7D32]" aria-hidden="true" />
+                        <span>{c.scoutingSummaryTitle}</span>
+                      </p>
                       <p className="mt-1 leading-relaxed text-stone-700">
                         {radarResult.regionalScoutingSummary}
                       </p>
@@ -1967,16 +1996,25 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
 
                           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
                             <div className="rounded-lg border border-stone-200 bg-white p-2.5">
-                              <p className="font-bold text-stone-900">{c.earlySignsLabel}</p>
-                              <ul className="mt-1 list-disc space-y-1 pl-4 text-stone-700">
+                              <p className="flex items-center gap-1.5 font-bold text-stone-900">
+                                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
+                                <span>{c.earlySignsLabel}</span>
+                              </p>
+                              <ul className="mt-1.5 space-y-1 text-stone-700">
                                 {threat.earlyWarningSignals.map((sig, i) => (
-                                  <li key={i}>{sig}</li>
+                                  <li key={i} className="flex items-start gap-1.5">
+                                    <Eye className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
+                                    <span>{sig}</span>
+                                  </li>
                                 ))}
                               </ul>
                             </div>
 
                             <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-2.5">
-                              <p className="font-bold text-emerald-950">{c.preventiveShieldLabel}</p>
+                              <p className="flex items-center gap-1.5 font-bold text-emerald-950">
+                                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#2E7D32]" aria-hidden="true" />
+                                <span>{c.preventiveShieldLabel}</span>
+                              </p>
                               <p className="mt-1 leading-relaxed text-stone-800">
                                 {threat.preventiveShield}
                               </p>
@@ -2004,7 +2042,10 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
 
               {/* Recent Community Sightings Feed */}
               <div className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-6">
-                <h4 className="text-sm font-bold text-stone-900">{c.recentCommunityTitle}</h4>
+                <h4 className="flex items-center gap-2 text-sm font-bold text-stone-900">
+                  <History className="h-4 w-4 shrink-0 text-[#2E7D32]" aria-hidden="true" />
+                  <span>{c.recentCommunityTitle}</span>
+                </h4>
                 {communityReports.length === 0 ? (
                   <p className="mt-2 text-xs text-stone-500">{c.noCommunityReports}</p>
                 ) : (

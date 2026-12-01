@@ -2011,6 +2011,7 @@ const KrishiAppContent: React.FC = () => {
                 <CropCalendarSection
                   t={t}
                   lang={lang}
+                  weather={weather}
                   selectedCropId={activeCropId}
                   onSelectCropId={handleSelectActiveCrop}
                   plantingDate={activeCropSowDate}
@@ -2455,6 +2456,7 @@ const KrishiAppContent: React.FC = () => {
               <CropCalendarSection
                 t={t}
                 lang={lang}
+                weather={weather}
                 selectedCropId={activeCropId}
                 onSelectCropId={handleSelectActiveCrop}
                 plantingDate={activeCropSowDate}

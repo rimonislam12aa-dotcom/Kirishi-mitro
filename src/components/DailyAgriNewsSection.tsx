@@ -1,9 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
+  CloudSun,
+  FlaskConical,
   Newspaper,
   Plus,
   RefreshCw,
+  ShieldCheck,
+  Sprout,
   Trash2,
   Volume2,
   X,
@@ -371,17 +375,22 @@ export const DailyAgriNewsSection: React.FC<DailyAgriNewsSectionProps> = ({
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-6">
         {/* Header Row + Action Buttons */}
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold tracking-wide text-[#4D6A1F]">
-              {c.sectionEyebrow} ·{' '}
-              <span className="font-mono-tabular text-zinc-500 font-medium">
-                {c.lastUpdatedPrefix}: {lastUpdateDisplay}
-              </span>
-            </p>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl text-balance">
-              {c.sectionTitle}
-            </h2>
-            <p className="mt-1.5 text-sm text-zinc-600">{c.sectionSubtitle}</p>
+          <div className="flex items-start gap-4 max-w-2xl">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#E8F5E9] text-[#1B5E20]">
+              <Newspaper className="h-7 w-7" />
+            </div>
+            <div>
+              <p className="text-xs font-bold tracking-wide text-[#4D6A1F]">
+                {c.sectionEyebrow} ·{' '}
+                <span className="font-mono-tabular text-zinc-500 font-medium">
+                  {c.lastUpdatedPrefix}: {lastUpdateDisplay}
+                </span>
+              </p>
+              <h2 className="mt-1 text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl text-balance">
+                {c.sectionTitle}
+              </h2>
+              <p className="mt-1.5 text-sm text-zinc-600">{c.sectionSubtitle}</p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -515,20 +524,33 @@ export const DailyAgriNewsSection: React.FC<DailyAgriNewsSectionProps> = ({
 
         {/* Interactive Category Filter Bar */}
         <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-zinc-100 p-1 w-fit">
-          {(['all', 'weather', 'crop', 'fertilizer', 'govt'] as const).map((catKey) => (
-            <button
-              key={catKey}
-              type="button"
-              onClick={() => setCategoryFilter(catKey)}
-              className={`min-h-[36px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                categoryFilter === catKey
-                  ? 'bg-white text-[#255D28] shadow-xs'
-                  : 'text-zinc-600 hover:text-zinc-900'
-              }`}
-            >
-              {c.categories[catKey]}
-            </button>
-          ))}
+          {(['all', 'weather', 'crop', 'fertilizer', 'govt'] as const).map((catKey) => {
+            const CatIcon =
+              catKey === 'weather'
+                ? CloudSun
+                : catKey === 'crop'
+                ? Sprout
+                : catKey === 'fertilizer'
+                ? FlaskConical
+                : catKey === 'govt'
+                ? ShieldCheck
+                : Newspaper;
+            return (
+              <button
+                key={catKey}
+                type="button"
+                onClick={() => setCategoryFilter(catKey)}
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  categoryFilter === catKey
+                    ? 'bg-white text-[#255D28] shadow-xs'
+                    : 'text-zinc-600 hover:text-zinc-900'
+                }`}
+              >
+                <CatIcon className="h-3.5 w-3.5 shrink-0" />
+                <span>{c.categories[catKey]}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* News Feed Cards */}
@@ -538,7 +560,16 @@ export const DailyAgriNewsSection: React.FC<DailyAgriNewsSectionProps> = ({
           </p>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {visibleNews.map((item) => (
+            {visibleNews.map((item) => {
+              const ItemIcon =
+                item.category === 'weather'
+                  ? CloudSun
+                  : item.category === 'crop'
+                  ? Sprout
+                  : item.category === 'fertilizer'
+                  ? FlaskConical
+                  : ShieldCheck;
+              return (
               <article
                 key={item.id}
                 className="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-[#F8F9F7] p-5 transition-colors hover:border-[#2E7D32]/50 hover:bg-white"
@@ -546,8 +577,9 @@ export const DailyAgriNewsSection: React.FC<DailyAgriNewsSectionProps> = ({
                 <div>
                   {/* Zero-Pill Unboxed Metadata Line */}
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-600">
-                    <span className="font-bold text-[#2E7D32]">
-                      {c.categories[item.category]}
+                    <span className="inline-flex items-center gap-1 font-bold text-[#2E7D32]">
+                      <ItemIcon className="h-3.5 w-3.5 shrink-0" />
+                      <span>{c.categories[item.category]}</span>
                     </span>
                     <span aria-hidden="true" className="text-zinc-300">
                       ·
@@ -573,8 +605,9 @@ export const DailyAgriNewsSection: React.FC<DailyAgriNewsSectionProps> = ({
                     )}
                   </div>
 
-                  <h3 className="mt-2 text-base sm:text-lg font-bold leading-snug text-zinc-900">
-                    {item.title}
+                  <h3 className="mt-2 flex items-start gap-2 text-base sm:text-lg font-bold leading-snug text-zinc-900">
+                    <ItemIcon className="mt-1 h-4 w-4 shrink-0 text-[#2E7D32]" />
+                    <span>{item.title}</span>
                   </h3>
                   <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-zinc-600">
                     {item.summary}
@@ -616,7 +649,8 @@ export const DailyAgriNewsSection: React.FC<DailyAgriNewsSectionProps> = ({
                   )}
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

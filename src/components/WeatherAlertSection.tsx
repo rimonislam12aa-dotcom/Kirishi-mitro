@@ -5,9 +5,11 @@ import {
   Bell,
   BellOff,
   BellRing,
+  CalendarDays,
   CloudRain,
   Compass,
   Droplets,
+  History,
   MapPin,
   Sun,
   Volume2,
@@ -393,7 +395,10 @@ export const WeatherAlertSection: React.FC<WeatherAlertSectionProps> = ({
 
               {/* 5-Day Forecast Strip (responsive 2-col + full last card on narrow screens, 5-col on sm+) */}
               <div className="border-t border-stone-200 pt-4">
-                <h4 className="text-xs sm:text-sm font-semibold text-stone-700">{t.weather.forecastTitle}</h4>
+                <h4 className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-stone-700">
+                  <CalendarDays className="h-4 w-4 text-[#0369A1] shrink-0" />
+                  <span>{t.weather.forecastTitle}</span>
+                </h4>
                 <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
                   {weather.forecast.map((day, idx) => {
                     const label = new Date(day.date).toLocaleDateString(
@@ -427,7 +432,10 @@ export const WeatherAlertSection: React.FC<WeatherAlertSectionProps> = ({
             <div className="flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-4 sm:p-6 lg:col-span-5">
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-4">
-                  <h3 className="text-base font-bold text-stone-900">{t.weather.alertsTitle}</h3>
+                  <h3 className="flex items-center gap-2 text-base font-bold text-stone-900">
+                    <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                    <span>{t.weather.alertsTitle}</span>
+                  </h3>
                   <div className="flex flex-wrap items-center gap-2">
                     {pushEnabled ? (
                       <>
@@ -497,8 +505,9 @@ export const WeatherAlertSection: React.FC<WeatherAlertSectionProps> = ({
 
                 {notificationLogs.length > 0 && (
                   <div className="mt-5 border-t border-stone-200 pt-4">
-                    <h4 className="text-xs font-semibold text-stone-600">
-                      {t.weather.recentAlertsLog}
+                    <h4 className="flex items-center gap-1.5 text-xs font-semibold text-stone-600">
+                      <History className="h-3.5 w-3.5 text-[#0369A1] shrink-0" />
+                      <span>{t.weather.recentAlertsLog}</span>
                     </h4>
                     <div className="mt-2 max-h-60 divide-y divide-stone-200 overflow-y-auto pr-1">
                       {notificationLogs.slice(0, 4).map((log) => (
