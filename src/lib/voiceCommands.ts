@@ -202,12 +202,28 @@ const INTENT_RULES: { intent: Exclude<VoiceCommandIntent, 'unknown'>; keywords: 
     keywords: ['রোগ', 'স্ক্যান', 'স্ক্যানার', 'পাতা', 'ছবি', 'পরীক্ষা', 'বিষ', 'স্প্রে', 'বালাইনাশক', 'rog', 'scan', 'scanner', 'disease', 'leaf', 'camera', 'spray', 'pesticide', 'रोग', 'स्कैन', 'पत्ती', 'स्प्रे', 'छिड़काव'],
   },
   {
-    intent: 'open-calendar',
-    keywords: ['পঞ্জিকা', 'সময়সূচি', 'সময়সূচি', 'ক্যালেন্ডার', 'রোপণ', 'ponjika', 'calendar', 'schedule', 'sowing', 'कैलेंडर', 'शेड्यूल'],
+    intent: 'read-fertilizer',
+    keywords: [
+      'সারের সময়',
+      'সারের সময়',
+      'সারের হিসাব',
+      'জৈব সার',
+      'রাসায়নিক সার',
+      'রাসায়নিক সার',
+      'সার প্রয়োগ',
+      'সার প্রয়োগ',
+      'সার দাও',
+      'fertilizer',
+      'urea',
+      'compost',
+      'organic',
+      'खाद',
+      'यूरिया',
+    ],
   },
   {
-    intent: 'read-fertilizer',
-    keywords: ['সারের সময়', 'সারের হিসাব', 'জৈব সার', 'রাসায়নিক সার', 'সার প্রয়োগ', 'সার দাও', 'fertilizer', 'urea', 'compost', 'organic', 'खाद', 'यूरिया'],
+    intent: 'open-calendar',
+    keywords: ['পঞ্জিকা', 'সময়সূচি', 'সময়সূচি', 'ক্যালেন্ডার', 'রোপণ', 'ponjika', 'calendar', 'schedule', 'sowing', 'कैलेंडर', 'शेड्यूल'],
   },
   {
     intent: 'open-tips',
@@ -240,12 +256,12 @@ const INTENT_RULES: { intent: Exclude<VoiceCommandIntent, 'unknown'>; keywords: 
 ];
 
 export function matchVoiceCommand(transcript: string): VoiceCommandIntent {
-  const cleaned = transcript.trim().toLowerCase();
+  const cleaned = transcript.trim().normalize('NFC').toLowerCase();
   if (!cleaned) return 'unknown';
 
   for (const rule of INTENT_RULES) {
     for (const kw of rule.keywords) {
-      if (cleaned.includes(kw.toLowerCase())) {
+      if (cleaned.includes(kw.normalize('NFC').toLowerCase())) {
         return rule.intent;
       }
     }

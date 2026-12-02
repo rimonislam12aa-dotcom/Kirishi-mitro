@@ -51,7 +51,20 @@ function readStore(): VisitorStore {
   };
 }
 
-export default function handler(_req: IncomingMessage, res: ServerResponse) {
+export default function handler(req: IncomingMessage, res: ServerResponse) {
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  if (req.method === 'OPTIONS') {
+    res.statusCode = 204;
+    res.end();
+    return;
+  }
+  if (req.method === 'HEAD') {
+    res.statusCode = 200;
+    res.end();
+    return;
+  }
+
   const store = readStore();
   const todayKey = new Date().toISOString().slice(0, 10);
   const uniqueVisitors = store.uniqueVisitorIds.length;
@@ -63,8 +76,6 @@ export default function handler(_req: IncomingMessage, res: ServerResponse) {
     uniqueVisitors > 0 ? Math.round((totalVisits / uniqueVisitors) * 10) / 10 : 0;
 
   res.statusCode = 200;
-  res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.end(
     JSON.stringify({
       totalVisits,

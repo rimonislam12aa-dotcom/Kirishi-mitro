@@ -10,3 +10,4 @@ firestore.rules.test.ts
 security_spec.md
 firebase-blueprint.json
 eslint.config.mjs
+tests

@@ -2,21 +2,38 @@ import express from 'express';
 import http from 'http';
 import dotenv from 'dotenv';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { WebSocket, WebSocketServer } from 'ws';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 const PORT = Number(process.env.PORT) || 3000;
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+
+function resolveDataDir(): string {
+  const candidates = [
+    path.resolve(process.cwd(), 'data'),
+    path.join(os.tmpdir(), 'krishi-mitra-data'),
+  ];
+  for (const dir of candidates) {
+    try {
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      fs.accessSync(dir, fs.constants.W_OK);
+      return dir;
+    } catch {
+      // Fallback to writable /tmp directory on read-only or restricted Cloud Run filesystems
+    }
+  }
+  return os.tmpdir();
+}
+
+const DATA_DIR = resolveDataDir();
 const FEEDBACK_FILE = path.resolve(DATA_DIR, 'farmer-feedback.json');
 const VISITORS_FILE = path.resolve(DATA_DIR, 'visitors.json');
 const PEST_REPORTS_FILE = path.resolve(DATA_DIR, 'pest-reports.json');
-
-if (!fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-}
 
 function safeReadJson<T>(filePath: string, fallback: T): T {
   try {
@@ -70,9 +87,14 @@ function isModelFallbackError(err: unknown): boolean {
   const msg = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase();
   return (
     msg.includes('404') ||
+    msg.includes('400') ||
     msg.includes('not_found') ||
     msg.includes('not found') ||
     msg.includes('not supported') ||
+    msg.includes('unsupported') ||
+    msg.includes('invalid_argument') ||
+    msg.includes('invalid argument') ||
+    msg.includes('does not exist') ||
     msg.includes('thinking')
   );
 }
@@ -262,6 +284,16 @@ function buildVisitorPayload(store: VisitorStore) {
   };
 }
 
+function safeWsSend(ws: WebSocket, payload: string): void {
+  try {
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(payload);
+    }
+  } catch {
+    // Ignore send errors on closing WebSockets
+  }
+}
+
 function broadcastVisitorStats(store?: VisitorStore): void {
   if (wsClients.size === 0) return;
   const resolvedStore = store ?? normalizeVisitorStore(safeReadJson<Partial<VisitorStore>>(VISITORS_FILE, {}));
@@ -270,9 +302,7 @@ function broadcastVisitorStats(store?: VisitorStore): void {
     stats: buildVisitorPayload(resolvedStore),
   });
   for (const [ws] of wsClients.entries()) {
-    if (ws.readyState === WebSocket.OPEN) {
-      ws.send(payload);
-    }
+    safeWsSend(ws, payload);
   }
 }
 
@@ -312,6 +342,7 @@ async function startServer() {
   app.use(express.text({ type: 'text/plain', limit: '64kb' }));
 
   app.get('/api/health', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.json({
       status: 'ok',
       aiConfigured: Boolean(process.env.GEMINI_API_KEY),
@@ -403,7 +434,11 @@ async function startServer() {
       store.dailyUniqueVisitors[todayKey].push(safeId);
     }
 
-    safeWriteJson(VISITORS_FILE, store);
+    try {
+      safeWriteJson(VISITORS_FILE, store);
+    } catch (writeErr) {
+      console.warn('Visitors file write skipped:', writeErr instanceof Error ? writeErr.message : writeErr);
+    }
     activeHttpSessions.set(safeId, Date.now());
 
     const payload = buildVisitorPayload(store);
@@ -701,6 +736,15 @@ Requirements:
         return;
       }
 
+      if (!process.env.GEMINI_API_KEY) {
+        res.status(200).json({
+          audioBase64: null,
+          fallback: 'browser-tts',
+          reason: 'GEMINI_API_KEY not configured',
+        });
+        return;
+      }
+
       const trimmedText = text.trim().slice(0, 1800);
       const safeLang = ALLOWED_LANGS.has(language) ? language : 'bn';
       const styleHint =
@@ -720,6 +764,7 @@ Requirements:
       let lastErr: unknown;
       for (let idx = 0; idx < ttsAttempts.length; idx += 1) {
         const attempt = ttsAttempts[idx];
+        let timerId: ReturnType<typeof setTimeout> | undefined;
         try {
           response = await Promise.race([
             ai.models.generateContent({
@@ -748,9 +793,12 @@ Requirements:
                 },
               },
             }),
-            new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error('503_TIMEOUT: TTS request timed out.')), attempt.timeoutMs)
-            ),
+            new Promise<never>((_, reject) => {
+              timerId = setTimeout(
+                () => reject(new Error('503_TIMEOUT: TTS request timed out.')),
+                attempt.timeoutMs
+              );
+            }),
           ]);
           break;
         } catch (err) {
@@ -758,27 +806,35 @@ Requirements:
           if (idx === ttsAttempts.length - 1) {
             throw err;
           }
+        } finally {
+          if (timerId !== undefined) {
+            clearTimeout(timerId);
+          }
         }
       }
 
-      if (!response) {
-        throw lastErr ?? new Error('Speech generation failed.');
-      }
-
-      const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+      const base64Audio = response?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
       if (!base64Audio) {
-        res.status(502).json({ error: 'Speech model returned no audio data.' });
+        res.status(200).json({
+          audioBase64: null,
+          fallback: 'browser-tts',
+          reason: lastErr instanceof Error ? lastErr.message : 'No inline audio generated',
+        });
         return;
       }
 
       res.json({
         audioBase64: base64Audio,
-        mimeType: response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.mimeType || 'audio/wav',
+        mimeType: response?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.mimeType || 'audio/wav',
       });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'TTS generation failed.';
-      console.error('TTS error:', message);
-      res.status(500).json({ error: message });
+      console.warn('TTS upstream fallback to browser speech:', message);
+      res.status(200).json({
+        audioBase64: null,
+        fallback: 'browser-tts',
+        reason: message,
+      });
     }
   });
 
@@ -1850,7 +1906,16 @@ ${safeSummary ? `- নির্ধারিত BARC সারের হিসা
     }
   });
 
-  if (process.env.NODE_ENV !== 'production') {
+  const distPath = path.resolve(process.cwd(), 'dist');
+  const indexHtmlPath = path.resolve(distPath, 'index.html');
+  const hasDistBuild = fs.existsSync(indexHtmlPath);
+  const isCloudRun = Boolean(process.env.K_SERVICE || process.env.K_REVISION);
+  const isDevServer =
+    !isCloudRun &&
+    process.env.NODE_ENV !== 'production' &&
+    (process.env.NODE_ENV === 'development' || !hasDistBuild);
+
+  if (isDevServer) {
     app.get('/@vite/client', (_req, res) => {
       res.type('application/javascript').send(`
 const sheetsMap = new Map();
@@ -1902,7 +1967,9 @@ export class ErrorOverlay extends HTMLElement {}
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.resolve(process.cwd(), 'dist');
+    if (!hasDistBuild) {
+      console.warn(`Warning: Production dist/index.html not found at ${indexHtmlPath}`);
+    }
     app.use((_req, res, next) => {
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -1928,13 +1995,22 @@ export class ErrorOverlay extends HTMLElement {}
         res.status(404).end();
         return;
       }
+      if (!fs.existsSync(indexHtmlPath)) {
+        res.status(503).json({ error: 'Application bundle not built yet.' });
+        return;
+      }
       res.setHeader('Cache-Control', 'no-cache, must-revalidate');
-      res.sendFile(path.resolve(distPath, 'index.html'));
+      res.sendFile(indexHtmlPath);
     });
   }
 
   const httpServer = http.createServer(app);
   const wss = new WebSocketServer({ noServer: true });
+
+  httpServer.on('error', (err) => {
+    console.error('HTTP server failed:', err);
+    process.exit(1);
+  });
 
   httpServer.on('upgrade', (request, socket, head) => {
     try {
@@ -1960,10 +2036,12 @@ export class ErrorOverlay extends HTMLElement {}
     wsClients.set(ws, { visitorId, isAlive: true });
     activeHttpSessions.set(visitorId, Date.now());
 
+    ws.on('error', () => {
+      wsClients.delete(ws);
+    });
+
     const currentStore = normalizeVisitorStore(safeReadJson<Partial<VisitorStore>>(VISITORS_FILE, {}));
-    if (ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: 'visitors:update', stats: buildVisitorPayload(currentStore) }));
-    }
+    safeWsSend(ws, JSON.stringify({ type: 'visitors:update', stats: buildVisitorPayload(currentStore) }));
     broadcastVisitorStats(currentStore);
 
     ws.on('pong', () => {
@@ -1979,9 +2057,7 @@ export class ErrorOverlay extends HTMLElement {}
         const msg = JSON.parse(String(data));
         if (msg?.type === 'ping') {
           activeHttpSessions.set(visitorId, Date.now());
-          if (ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ type: 'pong' }));
-          }
+          safeWsSend(ws, JSON.stringify({ type: 'pong' }));
         }
       } catch {
         // Ignore malformed client message
@@ -2008,13 +2084,21 @@ export class ErrorOverlay extends HTMLElement {}
     for (const [ws, meta] of wsClients.entries()) {
       if (!meta.isAlive) {
         wsClients.delete(ws);
-        ws.terminate();
+        try {
+          ws.terminate();
+        } catch {
+          // Ignore termination error
+        }
         removed = true;
         continue;
       }
       meta.isAlive = false;
       if (ws.readyState === WebSocket.OPEN) {
-        ws.ping();
+        try {
+          ws.ping();
+        } catch {
+          // Ignore ping error
+        }
       }
     }
     if (removed) {
@@ -2026,8 +2110,30 @@ export class ErrorOverlay extends HTMLElement {}
     clearInterval(wsHeartbeat);
   });
 
+  const shutdown = () => {
+    clearInterval(wsHeartbeat);
+    for (const [ws] of wsClients.entries()) {
+      try {
+        ws.close();
+      } catch {
+        // Ignore close error
+      }
+    }
+    wss.close(() => {
+      httpServer.close(() => {
+        process.exit(0);
+      });
+    });
+    setTimeout(() => process.exit(0), 3000).unref();
+  };
+
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
+
   httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`Krishi Mitra server running at http://0.0.0.0:${PORT}`);
+    console.log(
+      `Krishi Mitra server running at http://0.0.0.0:${PORT} (mode=${isDevServer ? 'dev' : 'prod'}, dataDir=${DATA_DIR})`
+    );
   });
 }
 

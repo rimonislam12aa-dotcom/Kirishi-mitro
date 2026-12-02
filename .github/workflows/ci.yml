@@ -1,0 +1,114 @@
+name: CI — Build, Test & Security Check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Type-Check, Test & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: TypeScript type-check (strict)
+        id: typecheck
+        run: |
+          npm run lint
+          npx tsc --noEmit --strict --noUnusedLocals --noUnusedParameters
+
+      - name: Security rules lint (Firestore)
+        id: rules_lint
+        run: npx eslint firestore.rules
+
+      - name: Run automated unit & API tests
+        id: unit_tests
+        run: npm test
+
+      - name: Build Vercel production bundle (dist)
+        id: build_dist
+        run: npm run build
+
+      - name: Build GitHub Pages bundle (docs & single-file)
+        id: build_pages
+        run: |
+          npm run build:pages
+          npm run build:single
+          cp -f docs/index.html docs/404.html
+          touch docs/.nojekyll github-pages-ready/.nojekyll
+
+      - name: Verify required build artifacts
+        id: verify_artifacts
+        run: |
+          for file in \
+            dist/index.html \
+            dist/sw.js \
+            dist/manifest.webmanifest \
+            dist/favicon.ico \
+            dist/robots.txt \
+            docs/index.html \
+            docs/404.html \
+            github-pages-ready/index.html; do
+            if [ ! -f "$file" ]; then
+              echo "::error title=Missing Build Artifact::Expected output file not found: $file"
+              exit 1
+            fi
+          done
+          echo "All production artifacts verified successfully."
+
+      - name: Write CI Success Summary
+        if: success()
+        run: |
+          {
+            echo "### Krishi Mitra CI — All Checks Passed"
+            echo ""
+            echo "| Step | Status |"
+            echo "| --- | --- |"
+            echo "| Strict TypeScript Check | Passed |"
+            echo "| Firestore Rules ESLint | Passed |"
+            echo "| Automated Unit & API Tests | Passed |"
+            echo "| Production Builds (Vercel + Pages) | Passed |"
+            echo "| Build Artifact Verification | Passed |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report Failure Details
+        if: failure()
+        run: |
+          echo "::error title=Krishi Mitra CI Failed::One or more checks failed on push to ${{ github.ref_name }}. Inspect the failed step logs above."
+          {
+            echo "### Krishi Mitra CI — Build or Test Failed"
+            echo ""
+            echo "Push to \`${{ github.ref_name }}\` (\`${{ github.sha }}\`) failed automated checks:"
+            echo ""
+            echo "| Check | Outcome |"
+            echo "| --- | --- |"
+            echo "| TypeScript Check | ${{ steps.typecheck.outcome }} |"
+            echo "| Firestore Rules Lint | ${{ steps.rules_lint.outcome }} |"
+            echo "| Automated Tests | ${{ steps.unit_tests.outcome }} |"
+            echo "| Vercel Build (dist) | ${{ steps.build_dist.outcome }} |"
+            echo "| Pages Build (docs/single) | ${{ steps.build_pages.outcome }} |"
+            echo "| Artifact Check | ${{ steps.verify_artifacts.outcome }} |"
+          } >> "$GITHUB_STEP_SUMMARY"

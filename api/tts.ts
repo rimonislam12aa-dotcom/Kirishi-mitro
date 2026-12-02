@@ -6,23 +6,26 @@ const ALLOWED_LANGS = new Set(['bn', 'hi', 'en']);
 type JsonReq = IncomingMessage & { body?: unknown };
 
 async function parseJsonBody(req: JsonReq): Promise<Record<string, unknown>> {
-  if (req.body && typeof req.body === 'object') {
-    return req.body as Record<string, unknown>;
-  }
-  if (typeof req.body === 'string') {
-    try {
-      return JSON.parse(req.body) as Record<string, unknown>;
-    } catch {
+  try {
+    if (req.body && typeof req.body === 'object') {
+      return req.body as Record<string, unknown>;
+    }
+    if (typeof req.body === 'string') {
+      try {
+        return JSON.parse(req.body) as Record<string, unknown>;
+      } catch {
+        return {};
+      }
+    }
+    if (req.readableEnded) {
       return {};
     }
-  }
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  }
-  const raw = Buffer.concat(chunks).toString('utf-8').trim();
-  if (!raw) return {};
-  try {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+    const raw = Buffer.concat(chunks).toString('utf-8').trim();
+    if (!raw) return {};
     return JSON.parse(raw) as Record<string, unknown>;
   } catch {
     return {};
@@ -32,10 +35,16 @@ async function parseJsonBody(req: JsonReq): Promise<Record<string, unknown>> {
 function sendJson(res: ServerResponse, status: number, payload: unknown): void {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'no-store');
   res.end(JSON.stringify(payload));
 }
 
 export default async function handler(req: JsonReq, res: ServerResponse) {
+  if (req.method === 'OPTIONS') {
+    res.statusCode = 204;
+    res.end();
+    return;
+  }
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' });
     return;
@@ -44,7 +53,7 @@ export default async function handler(req: JsonReq, res: ServerResponse) {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
-      sendJson(res, 500, { error: 'GEMINI_API_KEY is not configured.' });
+      sendJson(res, 200, { audioBase64: null, fallback: 'browser-tts', reason: 'no-api-key' });
       return;
     }
 
@@ -84,6 +93,7 @@ export default async function handler(req: JsonReq, res: ServerResponse) {
     let lastErr: unknown;
     for (let idx = 0; idx < ttsAttempts.length; idx += 1) {
       const attempt = ttsAttempts[idx];
+      let timerId: ReturnType<typeof setTimeout> | undefined;
       try {
         response = await Promise.race([
           ai.models.generateContent({
@@ -112,35 +122,42 @@ export default async function handler(req: JsonReq, res: ServerResponse) {
               },
             },
           }),
-          new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error('503_TIMEOUT: TTS request timed out.')), attempt.timeoutMs)
-          ),
+          new Promise<never>((_, reject) => {
+            timerId = setTimeout(
+              () => reject(new Error('503_TIMEOUT: TTS request timed out.')),
+              attempt.timeoutMs
+            );
+          }),
         ]);
         break;
       } catch (err) {
         lastErr = err;
-        if (idx === ttsAttempts.length - 1) {
-          throw err;
+      } finally {
+        if (timerId !== undefined) {
+          clearTimeout(timerId);
         }
       }
     }
 
-    if (!response) {
-      throw lastErr ?? new Error('Speech generation failed.');
-    }
-
-    const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+    const base64Audio = response?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
     if (!base64Audio) {
-      sendJson(res, 502, { error: 'Speech model returned no audio data.' });
+      sendJson(res, 200, {
+        audioBase64: null,
+        fallback: 'browser-tts',
+        reason: lastErr instanceof Error ? lastErr.message : 'no-audio-data',
+      });
       return;
     }
 
     sendJson(res, 200, {
       audioBase64: base64Audio,
-      mimeType: response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.mimeType || 'audio/wav',
+      mimeType: response?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.mimeType || 'audio/wav',
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'TTS generation failed.';
-    sendJson(res, 500, { error: message });
+    sendJson(res, 200, {
+      audioBase64: null,
+      fallback: 'browser-tts',
+      reason: err instanceof Error ? err.message : 'tts-fallback',
+    });
   }
 }

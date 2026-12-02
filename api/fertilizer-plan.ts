@@ -7,23 +7,26 @@ const ALLOWED_STATUSES = new Set(['safe', 'caution', 'delay']);
 type JsonReq = IncomingMessage & { body?: unknown };
 
 async function parseJsonBody(req: JsonReq): Promise<Record<string, unknown>> {
-  if (req.body && typeof req.body === 'object') {
-    return req.body as Record<string, unknown>;
-  }
-  if (typeof req.body === 'string') {
-    try {
-      return JSON.parse(req.body) as Record<string, unknown>;
-    } catch {
+  try {
+    if (req.body && typeof req.body === 'object') {
+      return req.body as Record<string, unknown>;
+    }
+    if (typeof req.body === 'string') {
+      try {
+        return JSON.parse(req.body) as Record<string, unknown>;
+      } catch {
+        return {};
+      }
+    }
+    if (req.readableEnded) {
       return {};
     }
-  }
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  }
-  const raw = Buffer.concat(chunks).toString('utf-8').trim();
-  if (!raw) return {};
-  try {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+    const raw = Buffer.concat(chunks).toString('utf-8').trim();
+    if (!raw) return {};
     return JSON.parse(raw) as Record<string, unknown>;
   } catch {
     return {};
@@ -33,6 +36,7 @@ async function parseJsonBody(req: JsonReq): Promise<Record<string, unknown>> {
 function sendJson(res: ServerResponse, status: number, payload: unknown): void {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'no-store');
   res.end(JSON.stringify(payload));
 }
 
@@ -50,9 +54,14 @@ function isModelFallbackError(err: unknown): boolean {
   const msg = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase();
   return (
     msg.includes('404') ||
+    msg.includes('400') ||
     msg.includes('not_found') ||
     msg.includes('not found') ||
     msg.includes('not supported') ||
+    msg.includes('unsupported') ||
+    msg.includes('invalid_argument') ||
+    msg.includes('invalid argument') ||
+    msg.includes('does not exist') ||
     msg.includes('thinking')
   );
 }
@@ -113,6 +122,11 @@ function safeParseJsonObject(rawText: string): Record<string, unknown> {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export default async function handler(req: JsonReq, res: ServerResponse) {
+  if (req.method === 'OPTIONS') {
+    res.statusCode = 204;
+    res.end();
+    return;
+  }
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' });
     return;
@@ -238,13 +252,14 @@ ${safeSummary ? `- নির্ধারিত BARC সারের হিসা
       { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 0 },
     ];
 
-    let response;
+    let parsed: Record<string, unknown> | null = null;
     let lastErr: unknown;
 
     for (let idx = 0; idx < attempts.length; idx += 1) {
       const attempt = attempts[idx];
+      let timerId: ReturnType<typeof setTimeout> | undefined;
       try {
-        response = await Promise.race([
+        const response = await Promise.race([
           ai.models.generateContent({
             model: attempt.model,
             contents: [{ role: 'user', parts: [{ text: promptText }] }],
@@ -255,29 +270,37 @@ ${safeSummary ? `- নির্ধারিত BARC সারের হিসা
               responseSchema: schema,
             },
           }),
-          new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error('503_TIMEOUT: Model response timed out.')), attempt.timeoutMs)
-          ),
+          new Promise<never>((_, reject) => {
+            timerId = setTimeout(
+              () => reject(new Error('503_TIMEOUT: Model response timed out.')),
+              attempt.timeoutMs
+            );
+          }),
         ]);
+        parsed = safeParseJsonObject(response.text ?? '{}');
         break;
       } catch (err) {
         lastErr = err;
+        const msg = err instanceof Error ? err.message : '';
         const retryable =
           isTransientCapacityError(err) ||
           isModelFallbackError(err) ||
-          (err instanceof Error && err.message.includes('503_TIMEOUT'));
+          msg.includes('503_TIMEOUT') ||
+          msg.includes('Could not parse structured fertilizer plan output');
         if (!retryable || idx === attempts.length - 1) {
           throw err;
         }
         await sleep(attempt.delayAfterMs);
+      } finally {
+        if (timerId !== undefined) {
+          clearTimeout(timerId);
+        }
       }
     }
 
-    if (!response) {
+    if (!parsed) {
       throw lastErr ?? new Error('Failed to generate fertilizer plan.');
     }
-
-    const parsed = safeParseJsonObject(response.text ?? '{}');
     const readinessRaw = String(parsed.weatherReadiness || '').trim().toLowerCase();
     const weatherReadiness = ALLOWED_STATUSES.has(readinessRaw) ? readinessRaw : 'caution';
 
