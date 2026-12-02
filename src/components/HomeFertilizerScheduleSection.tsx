@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CalendarDays,
@@ -240,6 +240,16 @@ function writeAiCacheEntry(key: string, value: FertilizerAiAdviceRecord): void {
   }
 }
 
+function normalizeNumericInput(raw: string): string {
+  const bnDigits = '০১২৩৪৫৬৭৮৯';
+  const hiDigits = '०१२३४५६७८९';
+  return raw
+    .trim()
+    .replace(/[০-৯]/g, (ch) => String(bnDigits.indexOf(ch)))
+    .replace(/[०-९]/g, (ch) => String(hiDigits.indexOf(ch)))
+    .replace(/।/g, '.');
+}
+
 function addDaysToIsoDate(isoDate: string, days: number): string {
   const parts = isoDate.split('-').map(Number);
   const base =
@@ -269,15 +279,27 @@ export const HomeFertilizerScheduleSection: React.FC<HomeFertilizerScheduleSecti
   const c = COPY[lang];
 
   const [landAreaInput, setLandAreaInput] = useState<string>(() => {
-    const parsed = Number(defaultFarmArea);
+    const parsed = Number(normalizeNumericInput(defaultFarmArea || ''));
     return Number.isFinite(parsed) && parsed > 0 ? String(parsed) : '1';
   });
   const [landUnit, setLandUnit] = useState<FertilizerLandUnit>(() => defaultFarmUnit || 'bigha');
+  const hasEditedLandRef = useRef(false);
   const [isGpsBusy, setIsGpsBusy] = useState(false);
   const [gpsStatusNotice, setGpsStatusNotice] = useState<{ text: string; tone: 'ok' | 'warn' } | null>(null);
   const [isAiBusy, setIsAiBusy] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [liveAiAdvice, setLiveAiAdvice] = useState<FertilizerAiAdviceRecord | null>(null);
+
+  useEffect(() => {
+    if (hasEditedLandRef.current) return;
+    const parsed = Number(normalizeNumericInput(defaultFarmArea || ''));
+    if (Number.isFinite(parsed) && parsed > 0) {
+      setLandAreaInput(String(parsed));
+    }
+    if (defaultFarmUnit) {
+      setLandUnit(defaultFarmUnit);
+    }
+  }, [defaultFarmArea, defaultFarmUnit]);
 
   const selectedCrop = useMemo(
     () => CROP_CALENDAR_DATA.find((item) => item.id === selectedCropId) ?? CROP_CALENDAR_DATA[0],
@@ -290,7 +312,7 @@ export const HomeFertilizerScheduleSection: React.FC<HomeFertilizerScheduleSecti
   );
 
   const numericLandArea = useMemo(() => {
-    const n = Number(landAreaInput);
+    const n = Number(normalizeNumericInput(landAreaInput));
     return Number.isFinite(n) && n > 0 ? Math.min(500, n) : 1;
   }, [landAreaInput]);
 
@@ -648,12 +670,13 @@ export const HomeFertilizerScheduleSection: React.FC<HomeFertilizerScheduleSecti
               </label>
               <input
                 id="fert-land-area"
-                type="number"
-                min={0.1}
-                max={500}
-                step={0.5}
+                type="text"
+                inputMode="decimal"
                 value={landAreaInput}
-                onChange={(e) => setLandAreaInput(e.target.value)}
+                onChange={(e) => {
+                  hasEditedLandRef.current = true;
+                  setLandAreaInput(e.target.value);
+                }}
                 className="min-h-[44px] w-full rounded-xl border border-zinc-300 bg-white px-3.5 text-sm font-mono-tabular text-zinc-900 focus:border-[#2E7D32] focus:outline-none"
               />
             </div>
@@ -665,7 +688,10 @@ export const HomeFertilizerScheduleSection: React.FC<HomeFertilizerScheduleSecti
               <select
                 id="fert-land-unit"
                 value={landUnit}
-                onChange={(e) => setLandUnit(e.target.value as FertilizerLandUnit)}
+                onChange={(e) => {
+                  hasEditedLandRef.current = true;
+                  setLandUnit(e.target.value as FertilizerLandUnit);
+                }}
                 className="min-h-[44px] w-full rounded-xl border border-zinc-300 bg-white px-3 text-sm text-zinc-900 focus:border-[#2E7D32] focus:outline-none"
               >
                 <option value="bigha">{c.units.bigha}</option>

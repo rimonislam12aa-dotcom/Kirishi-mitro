@@ -260,6 +260,11 @@ export function computeFarmerGamification(
     (sum, n) => sum + (Number(n) || 0),
     0
   );
+  const activeFieldWorkCount =
+    totalDailyTasksDone +
+    input.completedStagesCount +
+    input.diagnosesCount +
+    input.yieldPredictionsCount;
 
   const voiceAndAudioCount =
     input.engagement.voiceCommandsUsed + input.engagement.audioGuidesPlayed;
@@ -393,11 +398,11 @@ export function computeFarmerGamification(
       id: 'daily-worker',
       domain: 'crops',
       pointsBonus: 30,
-      unlocked: totalDailyTasksDone >= 2,
+      unlocked: activeFieldWorkCount >= 2,
       progressText: {
-        bn: `${Math.min(2, totalDailyTasksDone)} / ২ কাজ`,
-        hi: `${Math.min(2, totalDailyTasksDone)} / 2 कार्य`,
-        en: `${Math.min(2, totalDailyTasksDone)} / 2 tasks`,
+        bn: `${Math.min(2, activeFieldWorkCount)} / ২ কাজ`,
+        hi: `${Math.min(2, activeFieldWorkCount)} / 2 कार्य`,
+        en: `${Math.min(2, activeFieldWorkCount)} / 2 actions`,
       },
       title: {
         bn: 'কর্মঠ মাঠবন্ধু',
@@ -405,9 +410,9 @@ export function computeFarmerGamification(
         en: 'Active Field Worker',
       },
       description: {
-        bn: 'আজকের করণীয় তালিকা থেকে অন্তত ২টি মাঠের কাজ সম্পন্ন করুন।',
-        hi: 'आज के कार्य सूची से कम से कम 2 कार्य पूरे करें।',
-        en: 'Complete at least 2 tasks from Today’s Field Tasks.',
+        bn: 'ফসলের ধাপ সম্পন্ন, রোগ স্ক্যান বা ফলন পূর্বাভাস মিলিয়ে অন্তত ২টি মাঠের কাজ করুন।',
+        hi: 'फसल चरण, रोग स्कैन या उपज पूर्वानुमान मिलाकर कम से कम 2 खेत कार्य पूरे करें।',
+        en: 'Complete at least 2 field actions across crop stages, scans, or forecasts.',
       },
     },
     {

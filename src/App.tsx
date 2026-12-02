@@ -78,14 +78,6 @@ const FarmerProfileSection = lazy(() =>
   import('./components/FarmerProfileSection').then((m) => ({ default: m.FarmerProfileSection }))
 );
 
-const SectionSkeleton: React.FC = () => (
-  <div className="border-b border-zinc-200 bg-[#F4F5F2] py-10 sm:py-12">
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-      <div className="h-7 w-56 animate-pulse rounded-lg bg-zinc-200" />
-      <div className="mt-4 h-44 w-full animate-pulse rounded-xl bg-zinc-200/70" />
-    </div>
-  </div>
-);
 import { TRANSLATIONS } from './catalog/i18n';
 import { DISTRICT_PRESETS } from './catalog/seedData';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
@@ -140,6 +132,15 @@ import {
 } from './types/agri';
 
 import heroFarmlandImg from './assets/images/hero_farmland_dawn_1795261297830.jpg';
+
+const SectionSkeleton: React.FC = () => (
+  <div className="border-b border-zinc-200 bg-[#F4F5F2] py-10 sm:py-12">
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="h-7 w-56 animate-pulse rounded-lg bg-zinc-200" />
+      <div className="mt-4 h-44 w-full animate-pulse rounded-xl bg-zinc-200/70" />
+    </div>
+  </div>
+);
 
 const LOCAL_VISITOR_STATS_KEY = 'krishi_mitra_local_visitor_stats';
 const PENDING_VISITOR_HITS_KEY = 'krishi_mitra_pending_visitor_hits';
@@ -303,8 +304,6 @@ const KrishiAppContent: React.FC = () => {
   const [notificationLogs, setNotificationLogs] = useState<PushNotificationItem[]>([]);
   const [activeToast, setActiveToast] = useState<PushNotificationItem | null>(null);
   const [visitorStats, setVisitorStats] = useState<VisitorStats | null>(null);
-  const [isLiveVisitorsConnected, setIsLiveVisitorsConnected] = useState(false);
-  const [isRefreshingVisitors, setIsRefreshingVisitors] = useState(false);
   const [autoSyncIntervalMinutes, setAutoSyncIntervalMinutes] = useState<AutoSyncIntervalMinutes>(30);
   const [lastAutoUpdateAt, setLastAutoUpdateAt] = useState<string | null>(null);
   const [isAutoRefreshing, setIsAutoRefreshing] = useState(false);
@@ -650,7 +649,6 @@ const KrishiAppContent: React.FC = () => {
       setVisitorStats(localStats);
       return;
     }
-    setIsRefreshingVisitors(true);
     try {
       const visitorId = await getOrCreateVisitorId();
       activeVisitorIdRef.current = visitorId;
@@ -705,14 +703,11 @@ const KrishiAppContent: React.FC = () => {
     } catch {
       const localStats = getOrUpdateLocalVisitorStats(false);
       setVisitorStats(localStats);
-    } finally {
-      setIsRefreshingVisitors(false);
     }
   }, []);
 
   useEffect(() => {
     if (!isOnline || typeof window === 'undefined' || window.location.protocol === 'file:') {
-      setIsLiveVisitorsConnected(false);
       return;
     }
 
@@ -759,7 +754,6 @@ const KrishiAppContent: React.FC = () => {
             return;
           }
           visitorWsAttemptRef.current = 0;
-          setIsLiveVisitorsConnected(true);
           if (visitorWsPingRef.current) {
             window.clearInterval(visitorWsPingRef.current);
           }
@@ -784,11 +778,10 @@ const KrishiAppContent: React.FC = () => {
         };
 
         socket.onerror = () => {
-          setIsLiveVisitorsConnected(false);
+          // Fallback polling handles visitor updates if WebSocket errors
         };
 
         socket.onclose = () => {
-          setIsLiveVisitorsConnected(false);
           if (visitorWsPingRef.current) {
             window.clearInterval(visitorWsPingRef.current);
             visitorWsPingRef.current = null;
@@ -802,7 +795,7 @@ const KrishiAppContent: React.FC = () => {
           }
         };
       } catch {
-        setIsLiveVisitorsConnected(false);
+        // Ignore socket construction errors
       }
     };
 
@@ -840,7 +833,6 @@ const KrishiAppContent: React.FC = () => {
       window.clearInterval(fallbackInterval);
       document.removeEventListener('visibilitychange', handleVisibility);
       cleanupSocket();
-      setIsLiveVisitorsConnected(false);
     };
   }, [isOnline, refreshVisitorStats]);
 

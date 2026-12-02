@@ -77,7 +77,7 @@ export default async function handler(req: JsonReq, res: ServerResponse) {
 
     const ttsAttempts = [
       { model: 'gemini-3.8-flash-lite-tts', useSpeechMetadata: true, timeoutMs: 12000 },
-      { model: 'gemini-2.5-flash-preview-tts', useSpeechMetadata: false, timeoutMs: 12000 },
+      { model: 'gemini-3.8-flash-tts', useSpeechMetadata: true, timeoutMs: 12000 },
     ];
 
     let response;

@@ -50,6 +50,9 @@ export default defineConfig(() => {
                   if (id.includes('node_modules/react-dom') || id.includes('node_modules/react/')) {
                     return 'react-vendor';
                   }
+                  if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) {
+                    return 'firebase-vendor';
+                  }
                   if (id.includes('node_modules/lucide-react')) {
                     return 'lucide-icons';
                   }

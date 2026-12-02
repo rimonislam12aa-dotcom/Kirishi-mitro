@@ -42,8 +42,14 @@ export const AudioPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
   const speechIntervalRef = useRef<number | null>(null);
+  const playRequestIdRef = useRef<number>(0);
+  const ttsAbortControllerRef = useRef<AbortController | null>(null);
 
   const cleanupAudioElement = useCallback(() => {
+    if (ttsAbortControllerRef.current) {
+      ttsAbortControllerRef.current.abort();
+      ttsAbortControllerRef.current = null;
+    }
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.src = '';
@@ -64,12 +70,16 @@ export const AudioPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   useEffect(() => {
     return () => {
+      playRequestIdRef.current += 1;
       cleanupAudioElement();
     };
   }, [cleanupAudioElement]);
 
   const playWithWebSpeech = useCallback(
-    (track: AudioTrack, rate: number) => {
+    (track: AudioTrack, rate: number, requestId?: number) => {
+      if (requestId !== undefined && requestId !== playRequestIdRef.current) {
+        return;
+      }
       setEngineMode('offline');
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
         setIsPlaying(false);
@@ -82,7 +92,9 @@ export const AudioPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
       utterance.lang = langToSpeechLocale(track.language);
       utterance.rate = rate;
 
-      const voices = window.speechSynthesis.getVoices();
+      const voices = typeof window.speechSynthesis.getVoices === 'function'
+        ? window.speechSynthesis.getVoices()
+        : [];
       const langPrefix = track.language === 'bn' ? 'bn' : track.language === 'hi' ? 'hi' : 'en';
       const matchingVoice = voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix));
       if (matchingVoice) {
@@ -97,6 +109,13 @@ export const AudioPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
       const startedAt = Date.now();
       speechIntervalRef.current = window.setInterval(() => {
+        if (requestId !== undefined && requestId !== playRequestIdRef.current) {
+          if (speechIntervalRef.current) {
+            window.clearInterval(speechIntervalRef.current);
+            speechIntervalRef.current = null;
+          }
+          return;
+        }
         const elapsed = (Date.now() - startedAt) / 1000;
         setProgress(Math.min(estimatedSeconds, elapsed));
       }, 250);
@@ -106,15 +125,19 @@ export const AudioPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
           window.clearInterval(speechIntervalRef.current);
           speechIntervalRef.current = null;
         }
-        setProgress(estimatedSeconds);
-        setIsPlaying(false);
+        if (requestId === undefined || requestId === playRequestIdRef.current) {
+          setProgress(estimatedSeconds);
+          setIsPlaying(false);
+        }
       };
       utterance.onerror = () => {
         if (speechIntervalRef.current) {
           window.clearInterval(speechIntervalRef.current);
           speechIntervalRef.current = null;
         }
-        setIsPlaying(false);
+        if (requestId === undefined || requestId === playRequestIdRef.current) {
+          setIsPlaying(false);
+        }
       };
 
       window.speechSynthesis.speak(utterance);
@@ -123,7 +146,9 @@ export const AudioPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
   );
 
   const playWavBase64 = useCallback(
-    (base64Audio: string, mimeType: string, rate: number) => {
+    (base64Audio: string, mimeType: string, rate: number, requestId: number) => {
+      if (requestId !== playRequestIdRef.current) return;
+
       const byteCharacters = atob(base64Audio);
       const byteArray = new Uint8Array(byteCharacters.length);
       for (let i = 0; i < byteCharacters.length; i += 1) {
@@ -139,23 +164,33 @@ export const AudioPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setEngineMode('ai');
 
       audio.onloadedmetadata = () => {
-        setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
+        if (requestId === playRequestIdRef.current) {
+          setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
+        }
       };
       audio.ontimeupdate = () => {
-        setProgress(audio.currentTime);
+        if (requestId === playRequestIdRef.current) {
+          setProgress(audio.currentTime);
+        }
       };
       audio.onended = () => {
-        setIsPlaying(false);
-        setProgress(audio.duration || 0);
+        if (requestId === playRequestIdRef.current) {
+          setIsPlaying(false);
+          setProgress(audio.duration || 0);
+        }
       };
       audio.onerror = () => {
-        setIsPlaying(false);
+        if (requestId === playRequestIdRef.current) {
+          setIsPlaying(false);
+        }
       };
 
       setIsLoading(false);
       setIsPlaying(true);
       audio.play().catch(() => {
-        setIsPlaying(false);
+        if (requestId === playRequestIdRef.current) {
+          setIsPlaying(false);
+        }
       });
     },
     []
@@ -163,6 +198,8 @@ export const AudioPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const playTrack = useCallback(
     async (track: AudioTrack) => {
+      const requestId = playRequestIdRef.current + 1;
+      playRequestIdRef.current = requestId;
       cleanupAudioElement();
       setCurrentTrack(track);
       setProgress(0);
@@ -178,25 +215,31 @@ export const AudioPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
       try {
         // 1. Check IndexedDB audio cache first (works offline too!)
         const cached = await getCachedAudio(cacheKey);
+        if (requestId !== playRequestIdRef.current) return;
         if (cached?.audioBase64) {
-          playWavBase64(cached.audioBase64, cached.mimeType, playbackRate);
+          playWavBase64(cached.audioBase64, cached.mimeType, playbackRate, requestId);
           return;
         }
       } catch {
-        // Proceed to network or speech fallback
+        if (requestId !== playRequestIdRef.current) return;
       }
 
       // 2. If online, generate natural Gemini TTS audio and cache offline
       if (typeof navigator === 'undefined' || navigator.onLine) {
+        const controller = new AbortController();
+        ttsAbortControllerRef.current = controller;
+        const timeoutId = window.setTimeout(() => controller.abort(), 15000);
         try {
           const res = await fetch('/api/tts', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            signal: AbortSignal.timeout(15000),
+            signal: controller.signal,
             body: JSON.stringify({ text: track.text, language: track.language }),
           });
+          if (requestId !== playRequestIdRef.current) return;
           if (res.ok) {
             const data = await res.json();
+            if (requestId !== playRequestIdRef.current) return;
             if (data.audioBase64) {
               saveCachedAudio({
                 key: cacheKey,
@@ -204,17 +247,23 @@ export const AudioPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
                 mimeType: data.mimeType || 'audio/wav',
                 cachedAt: new Date().toISOString(),
               }).catch(() => {});
-              playWavBase64(data.audioBase64, data.mimeType || 'audio/wav', playbackRate);
+              playWavBase64(data.audioBase64, data.mimeType || 'audio/wav', playbackRate, requestId);
               return;
             }
           }
         } catch {
-          // Fall back to offline speech synthesis seamlessly
+          if (requestId !== playRequestIdRef.current) return;
+        } finally {
+          window.clearTimeout(timeoutId);
+          if (ttsAbortControllerRef.current === controller) {
+            ttsAbortControllerRef.current = null;
+          }
         }
       }
 
+      if (requestId !== playRequestIdRef.current) return;
       // 3. Offline fallback via browser SpeechSynthesis
-      playWithWebSpeech(track, playbackRate);
+      playWithWebSpeech(track, playbackRate, requestId);
     },
     [cleanupAudioElement, playbackRate, playWavBase64, playWithWebSpeech]
   );
@@ -242,12 +291,13 @@ export const AudioPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
         }
         setIsPlaying(false);
       } else {
-        playWithWebSpeech(currentTrack, playbackRate);
+        playWithWebSpeech(currentTrack, playbackRate, playRequestIdRef.current);
       }
     }
   }, [currentTrack, isPlaying, playbackRate, playWithWebSpeech]);
 
   const stop = useCallback(() => {
+    playRequestIdRef.current += 1;
     cleanupAudioElement();
     setIsPlaying(false);
     setIsLoading(false);

@@ -53,9 +53,6 @@ export const OfflineSyncDrawer: React.FC<OfflineSyncDrawerProps> = ({
     if (!open) return;
     setFeedbackMsg(null);
     setErrorMsg(null);
-    getOfflineStorageHealth()
-      .then((h) => setStorageHealth(h))
-      .catch(() => {});
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -64,7 +61,14 @@ export const OfflineSyncDrawer: React.FC<OfflineSyncDrawerProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, stats, onClose]);
+  }, [open, onClose]);
+
+  useEffect(() => {
+    if (!open) return;
+    getOfflineStorageHealth()
+      .then((h) => setStorageHealth(h))
+      .catch(() => {});
+  }, [open, stats]);
 
   if (!open) return null;
 

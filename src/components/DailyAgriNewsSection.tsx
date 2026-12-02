@@ -585,7 +585,11 @@ export const DailyAgriNewsSection: React.FC<DailyAgriNewsSectionProps> = ({
                       ·
                     </span>
                     <span className="font-mono-tabular">
-                      {new Date(item.publishedDate).toLocaleDateString(localeCode, {
+                      {new Date(
+                        /^\d{4}-\d{2}-\d{2}$/.test(item.publishedDate)
+                          ? `${item.publishedDate}T00:00:00`
+                          : item.publishedDate
+                      ).toLocaleDateString(localeCode, {
                         day: 'numeric',
                         month: 'short',
                         year: 'numeric',

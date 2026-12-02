@@ -46,7 +46,7 @@ let dbPromise: Promise<IDBDatabase> | null = null;
 function openDatabase(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise;
 
-  dbPromise = new Promise((resolve, reject) => {
+  const promise = new Promise<IDBDatabase>((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
       reject(new Error('IndexedDB is unavailable in this environment.'));
       return;
@@ -86,10 +86,20 @@ function openDatabase(): Promise<IDBDatabase> {
     };
 
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error('Failed to open IndexedDB.'));
+    request.onerror = () => {
+      dbPromise = null;
+      reject(request.error ?? new Error('Failed to open IndexedDB.'));
+    };
+    request.onblocked = () => {
+      dbPromise = null;
+    };
+  }).catch((err: unknown) => {
+    dbPromise = null;
+    throw err;
   });
 
-  return dbPromise;
+  dbPromise = promise;
+  return promise;
 }
 
 async function getAllFromStore<T>(storeName: string): Promise<T[]> {
@@ -360,9 +370,7 @@ export async function saveCachedAudio(entry: AudioCacheEntry): Promise<void> {
       (a, b) => new Date(a.cachedAt).getTime() - new Date(b.cachedAt).getTime()
     )[0];
     if (oldest) {
-      const db = await openDatabase();
-      const tx = db.transaction(STORES.AUDIO_CACHE, 'readwrite');
-      tx.objectStore(STORES.AUDIO_CACHE).delete(oldest.key);
+      await deleteByKey(STORES.AUDIO_CACHE, oldest.key);
     }
   }
   await putInStore(STORES.AUDIO_CACHE, entry);
@@ -553,18 +561,20 @@ export async function syncPendingOfflineRecords(): Promise<{ syncedFeedback: num
 }
 
 export async function getOfflineDbStats(): Promise<OfflineDbStats> {
-  const [tips, diagnoses, yieldPredictions, pendingScans, weather, audio, lastSyncAt] = await Promise.all([
+  const [tips, diagnoses, yieldPredictions, pendingScans, feedbackList, weather, audio, lastSyncAt] = await Promise.all([
     getAllFromStore<CropTip>(STORES.CROP_TIPS),
     getAllFromStore<DiseaseDiagnosis>(STORES.DIAGNOSES),
     getAllFromStore<YieldPredictionRecord>(STORES.YIELD_PREDICTIONS),
     getAllFromStore<OfflinePendingScan>(STORES.PENDING_SCANS),
+    getAllFromStore<FarmerFeedback>(STORES.FEEDBACK_QUEUE),
     getWeatherCache(),
     getAllFromStore<AudioCacheEntry>(STORES.AUDIO_CACHE),
     getLastOfflineSyncAt(),
   ]);
 
   const pendingScansCount = pendingScans.length;
-  const pendingSyncCount = pendingScansCount;
+  const pendingFeedbackCount = feedbackList.filter((fb) => fb.syncStatus === 'pending').length;
+  const pendingSyncCount = pendingScansCount + pendingFeedbackCount;
 
   return {
     cropTipsCount: tips.length,
