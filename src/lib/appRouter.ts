@@ -261,11 +261,37 @@ export function updateDocumentRouteTitle(
   document.title = `${brandName}`;
 }
 
+const GA_MEASUREMENT_ID = 'G-YL2BNLF6Z9';
+let lastTrackedGaPath: string | null = null;
+
+function trackSpaPageView(routePath: string): void {
+  if (typeof window === 'undefined') return;
+  if (lastTrackedGaPath === null) {
+    lastTrackedGaPath = routePath;
+    return;
+  }
+  if (lastTrackedGaPath === routePath) return;
+  lastTrackedGaPath = routePath;
+
+  const win = window as Window & {
+    gtag?: (...args: unknown[]) => void;
+  };
+  if (typeof win.gtag === 'function') {
+    win.gtag('event', 'page_view', {
+      send_to: GA_MEASUREMENT_ID,
+      page_path: routePath,
+      page_title: typeof document !== 'undefined' ? document.title : undefined,
+      page_location: window.location.href,
+    });
+  }
+}
+
 export function syncBrowserHistory(
   state: AppRouteState,
   mode: 'push' | 'replace' = 'push'
 ): void {
   if (typeof window === 'undefined') return;
+  const routePath = getRoutePath(state.parentPage, state.subRoute);
   const targetHref = getRouteHref(state.parentPage, state.subRoute);
   const currentHref = shouldUseHashRouting()
     ? window.location.hash || '#/'
@@ -273,12 +299,19 @@ export function syncBrowserHistory(
 
   if (currentHref === targetHref && mode === 'push') {
     window.history.replaceState(state, '', targetHref);
+    if (lastTrackedGaPath === null) {
+      lastTrackedGaPath = routePath;
+    }
     return;
   }
 
   if (mode === 'replace') {
     window.history.replaceState(state, '', targetHref);
+    if (lastTrackedGaPath === null) {
+      lastTrackedGaPath = routePath;
+    }
   } else {
     window.history.pushState(state, '', targetHref);
+    trackSpaPageView(routePath);
   }
 }
