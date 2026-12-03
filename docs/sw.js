@@ -87,7 +87,7 @@ define(['./workbox-957bde9c'], (function (workbox) { 'use strict';
     "revision": "49bfbb394f0fe8f80bebcc6a5ef38d8d"
   }, {
     "url": "index.html",
-    "revision": "0b7d4e292467986eff4d22c6103f6ba8"
+    "revision": "d22baea27d5efb5ae6597d367d6a69d0"
   }, {
     "url": "icon.svg",
     "revision": "6f5862cda0c04b3401bf6aae096cb7dd"
@@ -96,6 +96,9 @@ define(['./workbox-957bde9c'], (function (workbox) { 'use strict';
     "revision": "e62e0fbd29846e723166012e1bc83ee3"
   }, {
     "url": "apple-touch-icon.png",
+    "revision": "f5cc9cb2ad304274fce00cb1d37e117f"
+  }, {
+    "url": "apple-touch-icon-precomposed.png",
     "revision": "f5cc9cb2ad304274fce00cb1d37e117f"
   }, {
     "url": "src/assets/images/hero_farmland_dawn_1795261297830.jpg",
@@ -128,7 +131,7 @@ define(['./workbox-957bde9c'], (function (workbox) { 'use strict';
     "url": "assets/index-FX7wRds5.css",
     "revision": null
   }, {
-    "url": "assets/index-BQXqmtfg.js",
+    "url": "assets/index-B9olVML-.js",
     "revision": null
   }, {
     "url": "assets/hero_farmland_dawn_1795261297830-Bl3SH4kv.jpg",
@@ -146,32 +149,38 @@ define(['./workbox-957bde9c'], (function (workbox) { 'use strict';
     "url": "assets/crop_potato_harvest_1795261297721-BkBA18R6.jpg",
     "revision": null
   }, {
-    "url": "assets/catalog-data--doRInH0.js",
+    "url": "assets/catalog-data-CL0ELemM.js",
     "revision": null
   }, {
-    "url": "assets/YieldAndPestIntelligenceSection-BOSlESMC.js",
+    "url": "assets/YieldAndPestIntelligenceSection-Br-EEtPW.js",
     "revision": null
   }, {
-    "url": "assets/OfflineSyncDrawer-CSBHwS5J.js",
+    "url": "assets/OfflineSyncDrawer-DqAay4sQ.js",
     "revision": null
   }, {
-    "url": "assets/FarmerProfileSection-D0Gh76wI.js",
+    "url": "assets/FarmerProfileSection-C45u4lKF.js",
     "revision": null
   }, {
-    "url": "assets/DiseaseScannerSection-BBVTLDks.js",
+    "url": "assets/DiseaseScannerSection-BytUmrRn.js",
     "revision": null
   }, {
-    "url": "assets/CropTipsSection-CJ70f_e4.js",
+    "url": "assets/CropTipsSection-CcobBWoV.js",
     "revision": null
   }, {
-    "url": "assets/CropCalendarSection-BwAF8aSi.js",
+    "url": "assets/CropCalendarSection-B5vLyFMX.js",
     "revision": null
   }, {
-    "url": "assets/AgroServiceHubSection-CxfFVfbT.js",
+    "url": "assets/AgroServiceHubSection-CwyAla35.js",
     "revision": null
+  }, {
+    "url": "apple-touch-icon-precomposed.png",
+    "revision": "f5cc9cb2ad304274fce00cb1d37e117f"
   }, {
     "url": "apple-touch-icon.png",
     "revision": "f5cc9cb2ad304274fce00cb1d37e117f"
+  }, {
+    "url": "favicon.ico",
+    "revision": "e62e0fbd29846e723166012e1bc83ee3"
   }, {
     "url": "icon.svg",
     "revision": "6f5862cda0c04b3401bf6aae096cb7dd"
@@ -184,6 +193,9 @@ define(['./workbox-957bde9c'], (function (workbox) { 'use strict';
   }, {
     "url": "pwa-maskable-512x512.png",
     "revision": "d8c344708a237395504514092247b64f"
+  }, {
+    "url": "robots.txt",
+    "revision": "e0c0a2e756a19b54a2d4de5aa7850fab"
   }, {
     "url": "manifest.webmanifest",
     "revision": "3da17a0731e0c44ddb63831b2ef35c02"

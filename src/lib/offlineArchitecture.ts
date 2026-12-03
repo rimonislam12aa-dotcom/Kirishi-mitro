@@ -103,9 +103,12 @@ export async function processPendingScanItem(
   }
 
   const base64 = scan.imageDataUrl.split(',')[1] ?? '';
-  if (base64.length < 100) {
+  if (base64.length < 100 || base64.length > 3_600_000) {
     const remaining = await deletePendingScan(scan.id);
-    return { pendingScans: remaining, error: 'Corrupt image skipped.' };
+    return {
+      pendingScans: remaining,
+      error: base64.length > 3_600_000 ? 'Queued image too large, skipped.' : 'Corrupt image skipped.',
+    };
   }
 
   try {

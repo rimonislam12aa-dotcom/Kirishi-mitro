@@ -20,6 +20,11 @@ import visitorsHandler from '../api/visitors';
 import visitorsHitHandler from '../api/visitors/hit';
 import feedbackHandler from '../api/feedback';
 import ttsHandler from '../api/tts';
+import diagnoseHandler from '../api/diagnose';
+import cropProfileHandler from '../api/crop-profile';
+import fertilizerPlanHandler from '../api/fertilizer-plan';
+import yieldPredictHandler from '../api/yield-predict';
+import pestRadarHandler from '../api/pest-radar';
 
 function createMockReq(
   method: string,
@@ -194,14 +199,33 @@ test('Vercel API Handlers: health, visitors, feedback, and TTS handle requests c
     assert.equal(ttsFallbackMock.getStatus(), 200);
     const ttsJson = JSON.parse(ttsFallbackMock.getBody());
     assert.equal(ttsJson.fallback, 'browser-tts');
+
+    const ttsEmptyMock = createMockRes();
+    await ttsHandler(createMockReq('POST', { text: '   ', language: 'bn' }), ttsEmptyMock.res);
+    assert.equal(ttsEmptyMock.getStatus(), 200);
+    assert.equal(JSON.parse(ttsEmptyMock.getBody()).reason, 'empty-text');
   } finally {
     if (prevKey !== undefined) {
       process.env.GEMINI_API_KEY = prevKey;
     }
   }
+
+  for (const handler of [
+    diagnoseHandler,
+    cropProfileHandler,
+    fertilizerPlanHandler,
+    yieldPredictHandler,
+    pestRadarHandler,
+    feedbackHandler,
+    ttsHandler,
+  ]) {
+    const headMock = createMockRes();
+    await handler(createMockReq('HEAD'), headMock.res);
+    assert.equal(headMock.getStatus(), 200);
+  }
 });
 
-test('Vercel Deployment Config & Public Assets: valid config, maxDuration, favicon.ico, robots.txt', () => {
+test('Vercel Deployment Config & Public Assets: valid config, maxDuration, favicon.ico, robots.txt, sitemap.xml, touch icons', () => {
   const rootDir = path.resolve(import.meta.dirname, '..');
   const vercelRaw = fs.readFileSync(path.join(rootDir, 'vercel.json'), 'utf-8');
   const vercelCfg = JSON.parse(vercelRaw) as {
@@ -213,6 +237,13 @@ test('Vercel Deployment Config & Public Assets: valid config, maxDuration, favic
   assert.ok(Array.isArray(vercelCfg.rewrites) && vercelCfg.rewrites.length > 0);
   assert.ok(fs.existsSync(path.join(rootDir, 'public', 'favicon.ico')));
   assert.ok(fs.existsSync(path.join(rootDir, 'public', 'robots.txt')));
+  assert.ok(fs.existsSync(path.join(rootDir, 'public', 'sitemap.xml')));
+  assert.ok(fs.existsSync(path.join(rootDir, 'public', 'apple-touch-icon-precomposed.png')));
+
+  const yieldSrc = fs.readFileSync(path.join(rootDir, 'api', 'yield-predict.ts'), 'utf-8');
+  const diagnoseSrc = fs.readFileSync(path.join(rootDir, 'api', 'diagnose.ts'), 'utf-8');
+  assert.ok(yieldSrc.includes('3_600_000'), 'yield-predict.ts must cap combined base64 below Vercel 4.5MB limit');
+  assert.ok(diagnoseSrc.includes('3_800_000'), 'diagnose.ts must cap image base64 below Vercel 4.5MB limit');
 });
 
 test('Disease Scanner Pathology Prompt: prioritizes visual evidence over user hints and discloses unclear symptoms', () => {

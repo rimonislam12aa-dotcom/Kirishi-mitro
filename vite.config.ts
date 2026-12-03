@@ -80,8 +80,11 @@ export default defineConfig(() => {
         disable: isSingleFile,
         registerType: 'autoUpdate',
         includeAssets: [
+          'favicon.ico',
+          'robots.txt',
           'icon.svg',
           'apple-touch-icon.png',
+          'apple-touch-icon-precomposed.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',

@@ -453,7 +453,8 @@ export const HomeFertilizerScheduleSection: React.FC<HomeFertilizerScheduleSecti
   };
 
   const handleFetchAiAdvice = useCallback(async () => {
-    if (!isOnline) return;
+    const targetCropName = selectedCrop?.cropName?.[lang]?.trim() || selectedCrop?.cropName?.en?.trim() || '';
+    if (!isOnline || !targetCropName) return;
     setIsAiBusy(true);
     setAiError(null);
     try {
@@ -464,9 +465,10 @@ export const HomeFertilizerScheduleSection: React.FC<HomeFertilizerScheduleSecti
       const res = await fetch('/api/fertilizer-plan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(35000),
         body: JSON.stringify({
           cropId: selectedCrop.id,
-          cropName: selectedCrop.cropName[lang],
+          cropName: targetCropName,
           landArea: numericLandArea,
           landUnit,
           elapsedDays: Math.max(0, elapsedDays),
@@ -489,8 +491,9 @@ export const HomeFertilizerScheduleSection: React.FC<HomeFertilizerScheduleSecti
         }),
       });
 
-      const data = await res.json();
-      if (!res.ok) {
+      const contentType = res.headers.get('content-type') || '';
+      const data = contentType.includes('application/json') ? await res.json() : null;
+      if (!res.ok || !data) {
         throw new Error(typeof data?.error === 'string' ? data.error : 'AI analysis failed');
       }
 

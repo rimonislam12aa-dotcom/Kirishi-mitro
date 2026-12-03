@@ -540,7 +540,7 @@ async function compressStageImage(file: File): Promise<{ dataUrl: string; base64
       el.src = objectUrl;
     });
 
-    const maxDim = 720;
+    const maxDim = 640;
     const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
     const width = Math.max(1, Math.round(img.naturalWidth * scale));
     const height = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -553,8 +553,12 @@ async function compressStageImage(file: File): Promise<{ dataUrl: string; base64
       throw new Error('Canvas 2D unavailable.');
     }
     ctx.drawImage(img, 0, 0, width, height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
-    const base64 = dataUrl.split(',')[1] ?? '';
+    let dataUrl = canvas.toDataURL('image/jpeg', 0.68);
+    let base64 = dataUrl.split(',')[1] ?? '';
+    if (base64.length > 850_000) {
+      dataUrl = canvas.toDataURL('image/jpeg', 0.5);
+      base64 = dataUrl.split(',')[1] ?? '';
+    }
     return { dataUrl, base64, mimeType: 'image/jpeg' };
   } finally {
     URL.revokeObjectURL(objectUrl);
@@ -648,8 +652,12 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
   const loadCommunityReports = useCallback(async () => {
     if (!isOnline) return;
     try {
-      const res = await fetch('/api/pest-radar', { cache: 'no-store' });
-      if (res.ok) {
+      const res = await fetch('/api/pest-radar', {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(12000),
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
         const data = (await res.json()) as { reports?: RegionalPestObservation[] };
         if (Array.isArray(data.reports)) {
           setCommunityReports(data.reports);
@@ -781,6 +789,15 @@ export const YieldAndPestIntelligenceSection: React.FC<YieldAndPestIntelligenceS
         mimeType: st.mimeType || 'image/jpeg',
         note: st.note || '',
       }));
+
+      const totalBase64 = stagesPayload.reduce((sum, st) => sum + st.imageBase64.length, 0);
+      if (totalBase64 > 3_200_000) {
+        throw new Error(
+          lang === 'bn'
+            ? 'সব ছবির সম্মিলিত সাইজ অনেক বড়। অনুগ্রহ করে ছোট সাইজের ছবি দিন।'
+            : 'Combined photos exceed upload size limit. Please upload smaller photos.'
+        );
+      }
 
       const res = await fetch('/api/yield-predict', {
         method: 'POST',

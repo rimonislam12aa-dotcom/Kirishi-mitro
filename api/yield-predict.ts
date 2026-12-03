@@ -36,10 +36,17 @@ async function parseJsonBody(req: JsonReq): Promise<Record<string, unknown>> {
 }
 
 function sendJson(res: ServerResponse, status: number, payload: unknown): void {
-  res.statusCode = status;
-  res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Cache-Control', 'no-store');
+  if (res.writableEnded) return;
+  if (!res.headersSent) {
+    res.statusCode = status;
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Cache-Control', 'no-store');
+  }
   res.end(JSON.stringify(payload));
+}
+
+function getCleanApiKey(): string {
+  return (process.env.GEMINI_API_KEY || '').trim().replace(/^["']|["']$/g, '');
 }
 
 function isTransientCapacityError(err: unknown): boolean {
@@ -124,9 +131,13 @@ function safeParseJsonObject(rawText: string): Record<string, unknown> {
   } catch {
     const objMatch = cleaned.match(/\{[\s\S]*\}/);
     if (objMatch) {
-      const parsed = JSON.parse(objMatch[0]);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        return parsed as Record<string, unknown>;
+      try {
+        const parsed = JSON.parse(objMatch[0]);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return parsed as Record<string, unknown>;
+        }
+      } catch {
+        // Fall through to structured error so fallback model retries
       }
     }
   }
@@ -161,6 +172,11 @@ export default async function handler(req: JsonReq, res: ServerResponse) {
     res.end();
     return;
   }
+  if (req.method === 'HEAD') {
+    res.statusCode = 200;
+    res.end();
+    return;
+  }
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' });
     return;
@@ -168,7 +184,7 @@ export default async function handler(req: JsonReq, res: ServerResponse) {
 
   let safeLang = 'bn';
   try {
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = getCleanApiKey();
     if (!apiKey) {
       sendJson(res, 500, { error: 'GEMINI_API_KEY is not configured in Settings > Secrets.' });
       return;
@@ -220,7 +236,7 @@ export default async function handler(req: JsonReq, res: ServerResponse) {
         sendJson(res, 400, { error: 'Invalid growth stage identifier.' });
         return;
       }
-      if (imageBase64.length < 100 || imageBase64.length > 4_000_000) {
+      if (imageBase64.length < 100 || imageBase64.length > 3_500_000) {
         sendJson(res, 400, { error: `Invalid image payload size for stage ${stageKey}.` });
         return;
       }
@@ -230,7 +246,7 @@ export default async function handler(req: JsonReq, res: ServerResponse) {
       }
 
       totalBase64Bytes += imageBase64.length;
-      if (totalBase64Bytes > 5_800_000) {
+      if (totalBase64Bytes > 3_600_000) {
         sendJson(res, 400, { error: 'Combined image size exceeds Vercel upload limit. Please use smaller photos.' });
         return;
       }
@@ -387,8 +403,8 @@ Output rules:
     };
 
     const attempts: { model: string; level?: ThinkingLevel; timeoutMs: number; delayAfterMs: number }[] = [
-      { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 20000, delayAfterMs: 400 },
-      { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 0 },
+      { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 16000, delayAfterMs: 250 },
+      { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 12000, delayAfterMs: 0 },
     ];
 
     let parsed: Record<string, unknown> | null = null;

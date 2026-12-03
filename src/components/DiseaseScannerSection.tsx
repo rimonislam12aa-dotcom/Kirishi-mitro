@@ -162,19 +162,30 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
           reject(new Error('Image has zero dimensions'));
           return;
         }
-        const canvas = document.createElement('canvas');
-        const ratio = Math.min(1, maxSide / Math.max(w, h));
-        canvas.width = Math.max(240, Math.round(w * ratio));
-        canvas.height = Math.max(180, Math.round(h * ratio));
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('Canvas context unavailable'));
-          return;
+        let targetSide = maxSide;
+        let targetQuality = quality;
+        let dataUrl = '';
+        for (let pass = 0; pass < 4; pass += 1) {
+          const canvas = document.createElement('canvas');
+          const ratio = Math.min(1, targetSide / Math.max(w, h));
+          canvas.width = Math.max(240, Math.round(w * ratio));
+          canvas.height = Math.max(180, Math.round(h * ratio));
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            reject(new Error('Canvas context unavailable'));
+            return;
+          }
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          dataUrl = canvas.toDataURL('image/jpeg', targetQuality);
+          if (dataUrl.length <= 2_400_000) {
+            break;
+          }
+          targetSide = Math.round(targetSide * 0.8);
+          targetQuality = Math.max(0.45, targetQuality - 0.12);
         }
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', quality));
+        resolve(dataUrl);
       };
       img.onerror = () => reject(new Error('Failed to load image'));
       img.src = src;
@@ -195,7 +206,10 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.76);
+    let dataUrl = canvas.toDataURL('image/jpeg', 0.76);
+    if (dataUrl.length > 2_400_000) {
+      dataUrl = canvas.toDataURL('image/jpeg', 0.56);
+    }
     setPreviewDataUrl(dataUrl);
     setPreviewMimeType('image/jpeg');
     setCameraError(null);
@@ -337,12 +351,24 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
     setIsAnalyzing(true);
     setScanError(null);
     try {
-      const base64 = previewDataUrl.split(',')[1] ?? '';
+      let activeDataUrl = previewDataUrl;
+      let base64 = activeDataUrl.split(',')[1] ?? '';
+      if (base64.length > 3_200_000) {
+        activeDataUrl = await resizeImageSrc(activeDataUrl, 640, 0.58);
+        base64 = activeDataUrl.split(',')[1] ?? '';
+      }
       if (base64.length < 100) {
         throw new Error(
           lang === 'bn'
             ? 'ছবির ডেটা সম্পূর্ণ নয়। অনুগ্রহ করে নতুন করে ছবি তুলুন।'
             : 'Captured image data is incomplete. Please retake the photo.'
+        );
+      }
+      if (base64.length > 3_600_000) {
+        throw new Error(
+          lang === 'bn'
+            ? 'ছবির ফাইলটি অনেক বড়। অনুগ্রহ করে ছোট বা কম সাইজের ছবি দিন।'
+            : 'Image file is too large. Please choose a smaller photo.'
         );
       }
 

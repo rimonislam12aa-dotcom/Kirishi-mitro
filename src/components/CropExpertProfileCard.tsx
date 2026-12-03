@@ -158,15 +158,22 @@ export const CropExpertProfileCard: React.FC<CropExpertProfileCardProps> = ({
       return;
     }
 
+    const targetCropName = crop.cropName[lang]?.trim() || crop.cropName.en?.trim() || '';
+    if (!targetCropName) {
+      setErrorMsg(c.offlineNotice);
+      return;
+    }
+
     setIsLoadingAi(true);
     setErrorMsg(null);
     try {
       const response = await fetch('/api/crop-profile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(35000),
         body: JSON.stringify({
           cropId: crop.id,
-          cropName: crop.cropName[lang],
+          cropName: targetCropName,
           variety: crop.variety[lang],
           seasonLabel: crop.seasonLabel[lang],
           soilAndPh: crop.soilAndPh[lang],
@@ -183,8 +190,11 @@ export const CropExpertProfileCard: React.FC<CropExpertProfileCardProps> = ({
         }),
       });
 
-      const data = (await response.json()) as CropExpertProfileData & { error?: string };
-      if (!response.ok) {
+      const contentType = response.headers.get('content-type') || '';
+      const data = contentType.includes('application/json')
+        ? ((await response.json()) as CropExpertProfileData & { error?: string })
+        : null;
+      if (!response.ok || !data) {
         throw new Error(data?.error || 'Could not update crop profile.');
       }
 

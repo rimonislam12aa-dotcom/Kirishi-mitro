@@ -319,9 +319,13 @@ function safeParseDiagnosisJson(rawText: string): Record<string, unknown> {
   } catch {
     const objMatch = cleaned.match(/\{[\s\S]*\}/);
     if (objMatch) {
-      const parsed = JSON.parse(objMatch[0]);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        return parsed as Record<string, unknown>;
+      try {
+        const parsed = JSON.parse(objMatch[0]);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return parsed as Record<string, unknown>;
+        }
+      } catch {
+        // Fall through to structured parse error
       }
     }
   }

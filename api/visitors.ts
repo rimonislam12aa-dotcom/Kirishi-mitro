@@ -65,28 +65,45 @@ export default function handler(req: IncomingMessage, res: ServerResponse) {
     return;
   }
 
-  const store = readStore();
-  const todayKey = new Date().toISOString().slice(0, 10);
-  const uniqueVisitors = store.uniqueVisitorIds.length;
-  const totalVisits = Math.max(store.totalVisits, uniqueVisitors);
-  const todayUniqueVisitors = store.dailyUniqueVisitors[todayKey]?.length ?? 0;
-  const todayVisits = Math.max(store.dailyVisits[todayKey] ?? 0, todayUniqueVisitors);
-  const returningVisits = Math.max(0, totalVisits - uniqueVisitors);
-  const avgViewsPerVisitor =
-    uniqueVisitors > 0 ? Math.round((totalVisits / uniqueVisitors) * 10) / 10 : 0;
+  try {
+    const store = readStore();
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const uniqueVisitors = store.uniqueVisitorIds.length;
+    const totalVisits = Math.max(store.totalVisits, uniqueVisitors);
+    const todayUniqueVisitors = store.dailyUniqueVisitors[todayKey]?.length ?? 0;
+    const todayVisits = Math.max(store.dailyVisits[todayKey] ?? 0, todayUniqueVisitors);
+    const returningVisits = Math.max(0, totalVisits - uniqueVisitors);
+    const avgViewsPerVisitor =
+      uniqueVisitors > 0 ? Math.round((totalVisits / uniqueVisitors) * 10) / 10 : 0;
 
-  res.statusCode = 200;
-  res.end(
-    JSON.stringify({
-      totalVisits,
-      todayVisits,
-      uniqueVisitors,
-      todayUniqueVisitors,
-      returningVisits,
-      avgViewsPerVisitor,
-      activeNow: 1,
-      lastVisitAt: store.lastVisitAt,
-      wsSupported: false,
-    })
-  );
+    res.statusCode = 200;
+    res.end(
+      JSON.stringify({
+        totalVisits,
+        todayVisits,
+        uniqueVisitors,
+        todayUniqueVisitors,
+        returningVisits,
+        avgViewsPerVisitor,
+        activeNow: 1,
+        lastVisitAt: store.lastVisitAt,
+        wsSupported: false,
+      })
+    );
+  } catch {
+    res.statusCode = 200;
+    res.end(
+      JSON.stringify({
+        totalVisits: 1,
+        todayVisits: 1,
+        uniqueVisitors: 1,
+        todayUniqueVisitors: 1,
+        returningVisits: 0,
+        avgViewsPerVisitor: 1,
+        activeNow: 1,
+        lastVisitAt: new Date().toISOString(),
+        wsSupported: false,
+      })
+    );
+  }
 }

@@ -224,6 +224,13 @@ export const AudioPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
         if (requestId !== playRequestIdRef.current) return;
       }
 
+      const cleanText = track.text?.trim() || '';
+      if (!cleanText) {
+        if (requestId !== playRequestIdRef.current) return;
+        playWithWebSpeech(track, playbackRate, requestId);
+        return;
+      }
+
       // 2. If online, generate natural Gemini TTS audio and cache offline
       if (typeof navigator === 'undefined' || navigator.onLine) {
         const controller = new AbortController();
@@ -234,13 +241,14 @@ export const AudioPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             signal: controller.signal,
-            body: JSON.stringify({ text: track.text, language: track.language }),
+            body: JSON.stringify({ text: cleanText, language: track.language }),
           });
           if (requestId !== playRequestIdRef.current) return;
-          if (res.ok) {
+          const contentType = res.headers.get('content-type') || '';
+          if (res.ok && contentType.includes('application/json')) {
             const data = await res.json();
             if (requestId !== playRequestIdRef.current) return;
-            if (data.audioBase64) {
+            if (data?.audioBase64) {
               saveCachedAudio({
                 key: cacheKey,
                 audioBase64: data.audioBase64,

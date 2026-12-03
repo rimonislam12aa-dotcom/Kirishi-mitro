@@ -41,6 +41,11 @@ export default async function handler(req: JsonReq, res: ServerResponse) {
     res.end();
     return;
   }
+  if (req.method === 'HEAD') {
+    res.statusCode = 200;
+    res.end();
+    return;
+  }
 
   try {
     let items: Record<string, unknown>[] = [];

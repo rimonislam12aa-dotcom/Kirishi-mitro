@@ -541,15 +541,22 @@ export async function syncPendingOfflineRecords(): Promise<{ syncedFeedback: num
   const feedbackList = await getFeedbackList();
   for (const fb of feedbackList) {
     if (fb.syncStatus === 'pending') {
+      const cleanName = typeof fb.name === 'string' ? fb.name.trim() : '';
+      const cleanMsg = typeof fb.message === 'string' ? fb.message.trim() : '';
+      if (cleanName.length < 2 || cleanMsg.length < 4) {
+        await putInStore(STORES.FEEDBACK_QUEUE, { ...fb, syncStatus: 'synced' });
+        continue;
+      }
       try {
         const res = await fetch('/api/feedback', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(fb),
+          signal: AbortSignal.timeout(12000),
+          body: JSON.stringify({ ...fb, name: cleanName, message: cleanMsg }),
         });
-        if (res.ok) {
+        if (res.ok || res.status === 400) {
           await putInStore(STORES.FEEDBACK_QUEUE, { ...fb, syncStatus: 'synced' });
-          syncedFeedback += 1;
+          if (res.ok) syncedFeedback += 1;
         }
       } catch {
         // Still offline or network error

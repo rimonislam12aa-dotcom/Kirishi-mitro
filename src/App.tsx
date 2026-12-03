@@ -560,7 +560,8 @@ const KrishiAppContent: React.FC = () => {
           }),
         });
 
-        if (visRes.ok) {
+        const visContentType = visRes.headers.get('content-type') || '';
+        if (visRes.ok && visContentType.includes('application/json')) {
           visitRecordedRef.current = true;
           removePendingVisitorHit(eventId);
           const vData = (await visRes.json()) as VisitorStats & { wsSupported?: boolean };
@@ -689,7 +690,8 @@ const KrishiAppContent: React.FC = () => {
           eventId: sessionEventIdRef.current,
         }),
       });
-      if (res.ok) {
+      const refreshContentType = res.headers.get('content-type') || '';
+      if (res.ok && refreshContentType.includes('application/json')) {
         visitRecordedRef.current = true;
         removePendingVisitorHit(sessionEventIdRef.current);
         const vData = (await res.json()) as VisitorStats;

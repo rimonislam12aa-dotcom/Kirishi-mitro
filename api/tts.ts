@@ -33,15 +33,27 @@ async function parseJsonBody(req: JsonReq): Promise<Record<string, unknown>> {
 }
 
 function sendJson(res: ServerResponse, status: number, payload: unknown): void {
-  res.statusCode = status;
-  res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Cache-Control', 'no-store');
+  if (res.writableEnded) return;
+  if (!res.headersSent) {
+    res.statusCode = status;
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Cache-Control', 'no-store');
+  }
   res.end(JSON.stringify(payload));
+}
+
+function getCleanApiKey(): string {
+  return (process.env.GEMINI_API_KEY || '').trim().replace(/^["']|["']$/g, '');
 }
 
 export default async function handler(req: JsonReq, res: ServerResponse) {
   if (req.method === 'OPTIONS') {
     res.statusCode = 204;
+    res.end();
+    return;
+  }
+  if (req.method === 'HEAD') {
+    res.statusCode = 200;
     res.end();
     return;
   }
@@ -51,17 +63,17 @@ export default async function handler(req: JsonReq, res: ServerResponse) {
   }
 
   try {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      sendJson(res, 200, { audioBase64: null, fallback: 'browser-tts', reason: 'no-api-key' });
-      return;
-    }
-
     const body = await parseJsonBody(req);
     const { text, language = 'bn' } = body;
 
     if (typeof text !== 'string' || text.trim().length === 0) {
-      sendJson(res, 400, { error: 'Text is required for speech generation.' });
+      sendJson(res, 200, { audioBase64: null, fallback: 'browser-tts', reason: 'empty-text' });
+      return;
+    }
+
+    const apiKey = getCleanApiKey();
+    if (!apiKey) {
+      sendJson(res, 200, { audioBase64: null, fallback: 'browser-tts', reason: 'no-api-key' });
       return;
     }
 

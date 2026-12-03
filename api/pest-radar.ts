@@ -47,10 +47,17 @@ async function parseJsonBody(req: JsonReq): Promise<Record<string, unknown>> {
 }
 
 function sendJson(res: ServerResponse, status: number, payload: unknown): void {
-  res.statusCode = status;
-  res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Cache-Control', 'no-store');
+  if (res.writableEnded) return;
+  if (!res.headersSent) {
+    res.statusCode = status;
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Cache-Control', 'no-store');
+  }
   res.end(JSON.stringify(payload));
+}
+
+function getCleanApiKey(): string {
+  return (process.env.GEMINI_API_KEY || '').trim().replace(/^["']|["']$/g, '');
 }
 
 function readReports(): StoredPestObservation[] {
@@ -148,9 +155,13 @@ function safeParseJsonObject(rawText: string): Record<string, unknown> {
   } catch {
     const objMatch = cleaned.match(/\{[\s\S]*\}/);
     if (objMatch) {
-      const parsed = JSON.parse(objMatch[0]);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        return parsed as Record<string, unknown>;
+      try {
+        const parsed = JSON.parse(objMatch[0]);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return parsed as Record<string, unknown>;
+        }
+      } catch {
+        // Fall through to structured error so fallback model retries
       }
     }
   }
@@ -224,7 +235,7 @@ export default async function handler(req: JsonReq, res: ServerResponse) {
       return;
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = getCleanApiKey();
     if (!apiKey) {
       sendJson(res, 500, { error: 'GEMINI_API_KEY is not configured in Settings > Secrets.' });
       return;
@@ -370,8 +381,8 @@ Write a crisp 3-sentence audioSummary warning the farmer about the top regional 
     };
 
     const attempts: { model: string; level?: ThinkingLevel; timeoutMs: number; delayAfterMs: number }[] = [
-      { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 18000, delayAfterMs: 400 },
-      { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000, delayAfterMs: 0 },
+      { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 16000, delayAfterMs: 250 },
+      { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 12000, delayAfterMs: 0 },
     ];
 
     let parsed: Record<string, unknown> | null = null;
