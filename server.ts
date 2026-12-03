@@ -516,40 +516,46 @@ async function startServer() {
 
       const ai = getGeminiClient();
 
-      const systemInstruction = `তুমি বাংলাদেশের কৃষকদের জন্য তৈরি 'কৃষি মিত্র' অ্যাপের একজন কৃষি বিশেষজ্ঞ।
+      const systemInstruction = `তুমি একজন উদ্ভিদ রোগ বিশেষজ্ঞ এবং বাংলাদেশের কৃষকদের জন্য তৈরি 'কৃষি মিত্র' অ্যাপের কৃষি পরামর্শদাতা।
+ব্যবহারকারী কোনো ভুল নাম বা ভিন্ন ফসলের নাম দিলেও, তুমি ছবির ভিজ্যুয়াল বৈশিষ্ট্যকে (পাতার আকার ও শিরার বিন্যাস, কাণ্ড/ফল, দাগের ধরন, রং ও ক্ষতির চিহ্ন) সর্বোচ্চ গুরুত্ব দিয়ে সঠিক ফসল ও রোগ শনাক্ত করবে। ছবির উদ্ভিদ ব্যবহারকারীর দেওয়া নামের সাথে না মিললে rootCause বা differentialDiagnosis-এ বিনয়ের সাথে প্রকৃত ফসল উল্লেখ করো।
+যদি কোনো লক্ষণ অস্পষ্ট হয়, ছবি ঝাপসা বা কম আলোতে তোলা হয়, কিংবা একাধিক রোগের সাথে মিলে যায়—তবে নিশ্চিত না হয়ে স্পষ্টভাবে উল্লেখ করো কোন লক্ষণটি অস্পষ্ট এবং কেন নিশ্চিত হওয়া যাচ্ছে না; অযথা অনুমান করে রোগ বা রাসায়নিক বিষের নাম দেবে না (confidence বাস্তবসম্মতভাবে কমিয়ে ২০–৫৫% রাখো এবং প্রয়োজনে pathogenType হিসেবে "unclear" ব্যবহার করো)।
 জটিল তথ্য পরিহার করে ছোট ছোট অনুচ্ছেদে ও বুলেট পয়েন্টে তথ্য দাও এবং প্রতিটি পরামর্শের সাথে প্রাসঙ্গিক আইকন বা দৃশ্যমান নির্দেশনার (যেমন পাতার দাগ, কিনারা, পোকা বা শিকড়ের রং) উল্লেখ করো।
 কোনোরূপ বাজারদরের তথ্য ছাড়া সম্পূর্ণ তথ্য ${languageLabel} স্থানীয় সহজ ও আকর্ষণীয় করে উপস্থাপন করো।
 Examine visual evidence carefully: lesion margins, concentric rings, water-soaked spots, chlorosis patterns (interveinal vs uniform yellowing), powdery spores, rust pustules, insect frass/chewing, or wilting.
-Factor in crop context and live local weather (high humidity favors fungal/bacterial blights; dry heat favors mites/thrips/moisture stress).
+Factor in user crop hint only as secondary context alongside live local weather (high humidity favors fungal/bacterial blights; dry heat favors mites/thrips/moisture stress).
 CRITICAL RULE FOR CHEMICAL TREATMENT & SPRAY ADVICE:
-- chemicalTreatment and dosageAndSprayGuide are strictly for chemical PESTICIDE/FUNGICIDE/BACTERICIDE/MITICIDE spraying (রাসায়নিক বিষ/বালাইনাশক ছিটানো)—NEVER recommend chemical or soil fertilizers (ইউরিয়া/টিএসপি/এমওপি/রাসায়নিক সার) here! (If the plant is healthy, clearly state no chemical pesticide spray is required).
+- chemicalTreatment and dosageAndSprayGuide are strictly for chemical PESTICIDE/FUNGICIDE/BACTERICIDE/MITICIDE spraying (রাসায়নিক বিষ/বালাইনাশক ছিটানো)—NEVER recommend chemical or soil fertilizers (ইউরিয়া/টিএসপি/এমওপি/রাসায়নিক সার) here! (If the plant is healthy or symptoms are unclear, clearly state no chemical pesticide spray should be applied yet).
 - Always evaluate the provided LIVE WEATHER (rain/rain probability, wind speed, temperature, humidity) inside dosageAndSprayGuide: advise delaying spraying if rain/rainProb >= 65% or wind >= 15 km/h; warn against midday spraying if temp >= 32°C (advise morning 6–8 AM or after 4 PM); suggest adding a spreader-sticker if humidity >= 85%; otherwise confirm safe spray timing with exact g/ml per 1L water and 16L tank dosage + PPE safety.
 Respond strictly in valid JSON following the schema.
-If the photo is blurry, too dark, or does not show a plant, set pathogenType to "unclear", severity to "low", confidence to 15-30, and clearly explain what clearer close-up photo is needed.`;
+If the photo is blurry, too dark, shows unclear symptoms, or does not show a plant, set pathogenType to "unclear", severity to "low", confidence to 15-45, clearly state what visual symptom is unclear, and explain what clearer close-up photo is needed.`;
 
-      const promptText = `Analyze this crop/plant image carefully and provide a complete, accurate diagnostic report and live-weather chemical pesticide spray plan.
-Context provided by farmer:
-${safeHint ? `- Crop name: ${safeHint}` : '- Crop name: Not specified (identify from photo if possible)'}
+      const promptText = `Analyze this crop/plant image carefully as a plant pathologist and provide a complete diagnostic report and live-weather chemical pesticide spray plan. Visual morphology in the photo ALWAYS overrides any incorrect text hint below.
+Optional farmer-entered context:
+${safeHint ? `- Farmer crop name hint (MAY BE INCORRECT — always verify against leaf/stem/fruit shape and visual traits in the photo, and override with the visually confirmed crop species if mismatched): ${safeHint}` : '- Farmer crop name hint: Not specified (identify true crop directly from photo)'}
 ${safePart ? `- Affected part: ${safePart}` : ''}
 ${safeStage ? `- Plant growth stage: ${safeStage}` : ''}
 ${safeTags.length > 0 ? `- Farmer observed symptoms: ${safeTags.join(', ')}` : ''}
 ${weatherSummary ? `- Live local weather telemetry: ${weatherSummary}` : ''}
 
 Requirements:
-1. Identify pathogenType accurately ('fungal' | 'bacterial' | 'viral' | 'pest' | 'deficiency' | 'healthy' | 'unclear').
-2. Give a calibrated confidence percentage (0-100) and diseaseStage + spreadRisk ('low' | 'moderate' | 'high').
-3. Explain rootCause in plain language (including weather/soil trigger).
-4. Give immediateAction for the next 24 hours so the farmer knows what to do right away.
-5. List 3-5 visible symptoms, 3 practical organic/home remedies with water proportions, and 2-3 targeted chemical pesticide/fungicide/miticide active ingredients (generic names common in South Asia; NEVER fertilizers).
-6. In dosageAndSprayGuide, specify exact mixing amount per 1 liter of water and per 16-liter knapsack tank PLUS explicit live-weather spray go/caution/delay timing based on wind speed, rain risk, humidity, and temperature from telemetry above, plus PPE gear note.
-7. In harvestWaitDays, mention safe pre-harvest interval (PHI) after spraying.
-8. In differentialDiagnosis, briefly tell the farmer how to distinguish this issue from one similar-looking problem.
-9. Make audioSummary 3 clear spoken sentences covering the diagnosis, immediate action, and live-weather pesticide spray timing/dosage.`;
+1. Prioritize visual features in the photo over safeHint: identify the true crop in cropName and note politely in rootCause/differentialDiagnosis if safeHint differed from the pictured plant.
+2. Identify pathogenType accurately ('fungal' | 'bacterial' | 'viral' | 'pest' | 'deficiency' | 'healthy' | 'unclear'). If ANY symptom or lesion is unclear or ambiguous between multiple causes, do NOT claim certainty: explicitly state which visual symptom is unclear in symptoms/rootCause/differentialDiagnosis, keep confidence calibrated lower (20-55), and use "unclear" when diagnosis is not reliable enough.
+3. Give a calibrated confidence percentage (0-100) and diseaseStage + spreadRisk ('low' | 'moderate' | 'high').
+4. Explain rootCause in plain language (including weather/soil trigger or visual ambiguity).
+5. Give immediateAction for the next 24 hours (or exact close-up retake guidance if unclear) so the farmer knows what to do right away.
+6. List 3-5 visible symptoms (explicitly noting any unclear regions), 3 practical organic/home remedies with water proportions, and 2-3 targeted chemical pesticide/fungicide/miticide active ingredients (generic names common in South Asia; NEVER fertilizers; empty array if healthy or unclear).
+7. In dosageAndSprayGuide, specify exact mixing amount per 1 liter of water and per 16-liter knapsack tank (or warn not to spray blindly if unclear/healthy) PLUS explicit live-weather spray go/caution/delay timing based on wind speed, rain risk, humidity, and temperature from telemetry above, plus PPE gear note.
+8. In harvestWaitDays, mention safe pre-harvest interval (PHI) after spraying.
+9. In differentialDiagnosis, briefly tell the farmer how to distinguish this issue from one similar-looking problem (or why overlapping visual clues keep it uncertain).
+10. Make audioSummary 3 clear spoken sentences covering the visually confirmed diagnosis (or uncertainty), immediate action, and live-weather pesticide spray timing/dosage.`;
 
       const diagnosisSchema = {
         type: Type.OBJECT,
         properties: {
-          cropName: { type: Type.STRING, description: 'Identified crop or plant name in the target language' },
+          cropName: {
+            type: Type.STRING,
+            description: 'True crop/plant name identified primarily from photo visual traits (override user hint if mismatched)',
+          },
           diseaseName: { type: Type.STRING, description: 'Detected disease, pest, nutrient deficiency, or Healthy status' },
           scientificName: { type: Type.STRING, description: 'Scientific name of pathogen/pest or Nutrient/Healthy status' },
           pathogenType: {
@@ -690,8 +696,10 @@ Requirements:
       const severityRaw = String(parsed.severity || '').toLowerCase();
       const spreadRaw = String(parsed.spreadRisk || '').toLowerCase();
 
+      const detectedCropName = typeof parsed.cropName === 'string' ? parsed.cropName.trim() : '';
+
       res.json({
-        cropName: String(parsed.cropName || safeHint || 'Crop'),
+        cropName: detectedCropName || safeHint || 'Crop',
         diseaseName: String(parsed.diseaseName || 'Plant Inspection Result'),
         scientificName: String(parsed.scientificName || ''),
         pathogenType: validPathogens.has(pathogenRaw) ? pathogenRaw : 'fungal',

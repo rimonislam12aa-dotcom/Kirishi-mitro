@@ -214,3 +214,14 @@ test('Vercel Deployment Config & Public Assets: valid config, maxDuration, favic
   assert.ok(fs.existsSync(path.join(rootDir, 'public', 'favicon.ico')));
   assert.ok(fs.existsSync(path.join(rootDir, 'public', 'robots.txt')));
 });
+
+test('Disease Scanner Pathology Prompt: prioritizes visual evidence over user hints and discloses unclear symptoms', () => {
+  const rootDir = path.resolve(import.meta.dirname, '..');
+  for (const relPath of ['server.ts', path.join('api', 'diagnose.ts')]) {
+    const src = fs.readFileSync(path.join(rootDir, relPath), 'utf-8');
+    assert.ok(src.includes('তুমি একজন উদ্ভিদ রোগ বিশেষজ্ঞ'), `${relPath} missing plant pathology role`);
+    assert.ok(src.includes('ভিজ্যুয়াল বৈশিষ্ট্যকে'), `${relPath} missing visual evidence priority`);
+    assert.ok(src.includes('সর্বোচ্চ গুরুত্ব দিয়ে সঠিক ফসল ও রোগ শনাক্ত করবে'), `${relPath} missing crop override rule`);
+    assert.ok(src.includes('যদি কোনো লক্ষণ অস্পষ্ট হয়'), `${relPath} missing unclear symptom disclosure rule`);
+  }
+});

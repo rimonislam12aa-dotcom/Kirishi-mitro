@@ -227,29 +227,37 @@ export default async function handler(req: JsonReq, res: ServerResponse) {
       },
     });
 
-    const systemInstruction = `তুমি বাংলাদেশের কৃষকদের জন্য তৈরি 'কৃষি মিত্র' অ্যাপের একজন কৃষি বিশেষজ্ঞ।
+    const systemInstruction = `তুমি একজন উদ্ভিদ রোগ বিশেষজ্ঞ এবং বাংলাদেশের কৃষকদের জন্য তৈরি 'কৃষি মিত্র' অ্যাপের কৃষি পরামর্শদাতা।
+ব্যবহারকারী কোনো ভুল নাম বা ভিন্ন ফসলের নাম দিলেও, তুমি ছবির ভিজ্যুয়াল বৈশিষ্ট্যকে (পাতার আকার ও শিরার বিন্যাস, কাণ্ড/ফল, দাগের ধরন, রং ও ক্ষতির চিহ্ন) সর্বোচ্চ গুরুত্ব দিয়ে সঠিক ফসল ও রোগ শনাক্ত করবে। ছবির উদ্ভিদ ব্যবহারকারীর দেওয়া নামের সাথে না মিললে rootCause বা differentialDiagnosis-এ বিনয়ের সাথে প্রকৃত ফসল উল্লেখ করো।
+যদি কোনো লক্ষণ অস্পষ্ট হয়, ছবি ঝাপসা বা কম আলোতে তোলা হয়, কিংবা একাধিক রোগের সাথে মিলে যায়—তবে নিশ্চিত না হয়ে স্পষ্টভাবে উল্লেখ করো কোন লক্ষণটি অস্পষ্ট এবং কেন নিশ্চিত হওয়া যাচ্ছে না; অযথা অনুমান করে রোগ বা রাসায়নিক বিষের নাম দেবে না (confidence বাস্তবসম্মতভাবে কমিয়ে ২০–৫৫% রাখো এবং প্রয়োজনে pathogenType হিসেবে "unclear" ব্যবহার করো)।
 জটিল তথ্য পরিহার করে ছোট ছোট অনুচ্ছেদে ও বুলেট পয়েন্টে তথ্য দাও এবং প্রতিটি পরামর্শের সাথে প্রাসঙ্গিক আইকন বা দৃশ্যমান নির্দেশনার (যেমন পাতার দাগ, কিনারা, পোকা বা শিকড়ের রং) উল্লেখ করো।
 কোনোরূপ বাজারদরের তথ্য ছাড়া সম্পূর্ণ তথ্য ${languageLabel} স্থানীয় সহজ ও আকর্ষণীয় করে উপস্থাপন করো।
-Examine visual evidence carefully: lesion margins, concentric rings, water-soaked spots, chlorosis patterns, powdery spores, rust pustules, insect frass/chewing, or wilting. Factor in crop context and live local weather.
+Examine visual evidence carefully: lesion margins, concentric rings, water-soaked spots, chlorosis patterns, powdery spores, rust pustules, insect frass/chewing, or wilting. Factor in crop context only as a secondary clue and live local weather.
 CRITICAL RULE FOR CHEMICAL TREATMENT & SPRAY ADVICE:
-- chemicalTreatment and dosageAndSprayGuide are strictly for chemical PESTICIDE/FUNGICIDE/BACTERICIDE/MITICIDE spraying (রাসায়নিক বিষ/বালাইনাশক ছিটানো)—NEVER put soil or chemical fertilizer (ইউরিয়া/টিএসপি/এমওপি/রাসায়নিক সার) dosage instructions here! (If healthy, state no pesticide spray is needed).
+- chemicalTreatment and dosageAndSprayGuide are strictly for chemical PESTICIDE/FUNGICIDE/BACTERICIDE/MITICIDE spraying (রাসায়নিক বিষ/বালাইনাশক ছিটানো)—NEVER put soil or chemical fertilizer (ইউরিয়া/টিএসপি/এমওপি/রাসায়নিক সার) dosage instructions here! (If healthy or if symptoms are unclear, state no chemical pesticide spray should be applied yet).
 - Always evaluate the provided LIVE WEATHER (rain/rain probability, wind speed, temperature, humidity) inside dosageAndSprayGuide: warn to delay spraying if rain/rainProb >= 65% or wind >= 15 km/h; warn against midday spraying if temp >= 32°C (advise morning 6–8 AM or after 4 PM); recommend adding sticker if humidity >= 85%; otherwise confirm safe spray timing with exact g/ml per 1L water and 16L tank dosage + mask/gloves PPE.
-Respond strictly in valid JSON following the schema. If blurry or not a plant, set pathogenType to "unclear", severity to "low", confidence to 15-30, and explain clearly what photo is needed.`;
+Respond strictly in valid JSON following the schema. If blurry, unclear, or not a plant, set pathogenType to "unclear", severity to "low", confidence to 15-45, clearly state which visual symptom is unclear, and explain what clearer close-up photo is needed.`;
 
-    const promptText = `Analyze this crop/plant image carefully and provide a complete diagnostic report and weather-aware chemical pesticide spray plan.
-Context provided by farmer:
-${safeHint ? `- Crop name: ${safeHint}` : '- Crop name: Identify from photo if possible'}
+    const promptText = `Analyze this crop/plant image carefully as a plant pathologist. Visual features in the image ALWAYS take top priority over any text hint provided below.
+Optional farmer-entered context:
+${safeHint ? `- Farmer crop name hint (MAY BE WRONG — verify directly from visual leaf/stem/fruit traits and override with true crop species if visually mismatched): ${safeHint}` : '- Farmer crop name hint: Not provided (identify true crop directly from photo)'}
 ${safePart ? `- Affected part: ${safePart}` : ''}
 ${safeStage ? `- Plant growth stage: ${safeStage}` : ''}
 ${safeTags.length > 0 ? `- Farmer observed symptoms: ${safeTags.join(', ')}` : ''}
 ${weatherSummary ? `- Live local weather telemetry: ${weatherSummary}` : ''}
 
-Include concise farmer-ready values (1-2 crisp sentences per descriptive field) for pathogenType ('fungal'|'bacterial'|'viral'|'pest'|'deficiency'|'healthy'|'unclear'), severity, diseaseStage, spreadRisk ('low'|'moderate'|'high'), confidence, rootCause, immediateAction (next 24h), 3-4 symptoms, 2-3 organicTreatment steps, 2-3 chemicalTreatment generic pesticide/fungicide/miticide active ingredients (never fertilizer), dosageAndSprayGuide (exact per-1L & 16L tank chemical pesticide dosage PLUS explicit go/delay/caution spray timing decision based on the live wind, rain, humidity & temperature telemetry above, plus PPE), harvestWaitDays, differentialDiagnosis, 2-3 prevention steps, and 2-3 sentence audioSummary mentioning the live-weather spray timing.`;
+Diagnostic rules:
+1. Identify the TRUE crop from visual morphology even if safeHint names a different plant. If safeHint disagrees with the photo, report the visually confirmed crop in cropName and politely note the mismatch.
+2. If ANY symptom or lesion detail is unclear, blurred, shadowed, or ambiguous between two causes, do NOT claim certainty: explicitly state which symptom is unclear in symptoms/rootCause/differentialDiagnosis, lower confidence honestly (20-55%), set pathogenType to "unclear" if primary identification is unreliable, and tell the farmer what clearer close-up photo is needed instead of recommending blind chemical sprays.
+3. Include concise farmer-ready values (1-2 crisp sentences per descriptive field) for pathogenType ('fungal'|'bacterial'|'viral'|'pest'|'deficiency'|'healthy'|'unclear'), severity, diseaseStage, spreadRisk ('low'|'moderate'|'high'), confidence, rootCause, immediateAction (next 24h), 3-4 symptoms, 2-3 organicTreatment steps, 2-3 chemicalTreatment generic pesticide/fungicide/miticide active ingredients (never fertilizer; empty array if healthy or unclear), dosageAndSprayGuide (exact per-1L & 16L tank chemical pesticide dosage PLUS explicit go/delay/caution spray timing decision based on the live wind, rain, humidity & temperature telemetry above, plus PPE), harvestWaitDays, differentialDiagnosis, 2-3 prevention steps, and 2-3 sentence audioSummary mentioning clarity/uncertainty or live-weather spray timing.`;
 
     const diagnosisSchema = {
       type: Type.OBJECT,
       properties: {
-        cropName: { type: Type.STRING },
+        cropName: {
+          type: Type.STRING,
+          description: 'True crop/plant name identified primarily from photo visual features (override user hint if mismatched)',
+        },
         diseaseName: { type: Type.STRING },
         scientificName: { type: Type.STRING },
         pathogenType: { type: Type.STRING },
@@ -367,8 +375,10 @@ Include concise farmer-ready values (1-2 crisp sentences per descriptive field) 
     const severityRaw = String(parsed.severity || '').toLowerCase();
     const spreadRaw = String(parsed.spreadRisk || '').toLowerCase();
 
+    const detectedCropName = typeof parsed.cropName === 'string' ? parsed.cropName.trim() : '';
+
     sendJson(res, 200, {
-      cropName: String(parsed.cropName || safeHint || 'Crop'),
+      cropName: detectedCropName || safeHint || 'Crop',
       diseaseName: String(parsed.diseaseName || 'Plant Inspection Result'),
       scientificName: String(parsed.scientificName || ''),
       pathogenType: validPathogens.has(pathogenRaw) ? pathogenRaw : 'fungal',

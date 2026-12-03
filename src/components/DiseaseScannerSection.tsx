@@ -486,12 +486,15 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
 
   const handleListenDiagnosis = (diag: DiseaseDiagnosis) => {
     const isHealthyResult = diag.pathogenType === 'healthy' || diag.severity === 'healthy';
+    const isUnclearResult = diag.pathogenType === 'unclear';
     const parts = [
       `${diag.cropName} — ${diag.diseaseName}.`,
       diag.audioSummary,
       diag.immediateAction ? `${t.scanner.urgentActionTitle}: ${diag.immediateAction}` : '',
-      !isHealthyResult ? liveSprayAdvice.audioSummary[lang] : '',
-      diag.dosageAndSprayGuide ? `${t.scanner.dosageGuideTitle}: ${diag.dosageAndSprayGuide}` : '',
+      !isHealthyResult && !isUnclearResult ? liveSprayAdvice.audioSummary[lang] : '',
+      !isUnclearResult && diag.dosageAndSprayGuide
+        ? `${t.scanner.dosageGuideTitle}: ${diag.dosageAndSprayGuide}`
+        : '',
       diag.organicTreatment[0] ? `${t.scanner.organicTitle}: ${diag.organicTreatment[0]}` : '',
     ].filter(Boolean);
 
@@ -938,6 +941,19 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
                               : lang === 'hi'
                               ? 'पौधा स्वस्थ है — अभी किसी रासायनिक कीटनाशक छिड़काव की आवश्यकता नहीं है।'
                               : 'Crop appears healthy — no chemical pesticide spraying is required.'}
+                          </span>
+                        </div>
+                      </div>
+                    ) : activeResult.pathogenType === 'unclear' ? (
+                      <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs sm:text-sm text-amber-950">
+                        <div className="flex items-start gap-2 font-semibold">
+                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                          <span>
+                            {lang === 'bn'
+                              ? 'ছবিতে রোগের লক্ষণ পুরোপুরি স্পষ্ট নয় — নিশ্চিত না হয়ে এখনই কোনো রাসায়নিক বিষ ছিটাবেন না। দিনের আলোয় আক্রান্ত অংশের স্পষ্ট ক্লোজ-আপ ছবি তুলে আবার স্ক্যান করুন।'
+                              : lang === 'hi'
+                              ? 'फोटो में रोग के लक्षण पूरी तरह स्पष्ट नहीं हैं — बिना पुष्टि के रासायनिक छिड़काव न करें। साफ रोशनी में नज़दीकी फोटो लेकर फिर स्कैन करें।'
+                              : 'Symptoms are not visually clear enough yet — avoid blind chemical spraying and retake a sharp close-up photo in daylight.'}
                           </span>
                         </div>
                       </div>
