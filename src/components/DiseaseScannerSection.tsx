@@ -4,6 +4,8 @@ import {
   AlertTriangle,
   Camera,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   CloudRain,
   Droplets,
@@ -13,15 +15,19 @@ import {
   History,
   Leaf,
   Loader2,
+  Microscope,
   RefreshCw,
   RotateCcw,
   Save,
+  Scale,
   ScanSearch,
   ShieldAlert,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
   SprayCan,
   Sprout,
+  Tag,
   Thermometer,
   Trash2,
   Upload,
@@ -61,6 +67,36 @@ type GrowthStageKey = 'seedling' | 'vegetative' | 'flowering' | 'mature';
 
 const SAMPLE_LEAF_IMAGE = sampleRiceLeafImg;
 
+const SCANNER_EXTRA_COPY = {
+  bn: {
+    autoDetectBanner: 'প্লান্টিক্স-স্ট্যান্ডার্ড অটো-ডিটেক্ট ইঞ্জিন: শুধু ছবি তুলুন, এআই ছবি দেখেই স্বয়ংক্রিয়ভাবে ফসল ও রোগ চিনে ফেলবে।',
+    morphologyTitle: 'লক্ষণ ও ক্ষত বিশ্লেষণ (প্লান্টিক্স প্যাথলজি)',
+    economicThresholdTitle: 'ক্ষতিকর অর্থনৈতিক মাত্রা (ETL নির্দেশক)',
+    commercialBrandsTitle: 'বাংলাদেশে বাজারজাত জনপ্রিয় অনুমোদিত ব্র্যান্ড',
+    optionalHintsToggle: 'ঐচ্ছিক তথ্য দিন (ফসলের নাম বা লক্ষণ)',
+    optionalHintsDesc: 'না দিলেও সমস্যা নেই — এআই ছবির পাতা দেখেই স্বয়ংক্রিয়ভাবে নির্ধারণ করবে।',
+    visionEngineHud: 'প্লান্টিক্স ভিশন ইঞ্জিন সক্রিয় · পাতা ফ্রেমে রাখুন',
+  },
+  hi: {
+    autoDetectBanner: 'प्लांटिक्स-मानक ऑटो-डिटेक्ट इंजन: सिर्फ फोटो लें, एआई फसल और रोग को खुद पहचान लेगा।',
+    morphologyTitle: 'लक्षण व घाव विश्लेषण (पैथोलॉजी)',
+    economicThresholdTitle: 'आर्थिक नुकसान सीमा (ETL)',
+    commercialBrandsTitle: 'बाजार में उपलब्ध लोकप्रिय ब्रांड',
+    optionalHintsToggle: 'वैकल्पिक जानकारी (फसल या लक्षण)',
+    optionalHintsDesc: 'खाली छोड़ने पर भी एआई फोटो देखकर स्वतः पहचान लेगा।',
+    visionEngineHud: 'प्लांटिक्स विजन इंजन सक्रिय · पत्ती फ्रेम में रखें',
+  },
+  en: {
+    autoDetectBanner: 'Plantix-Grade Auto-Detect Engine: Just capture, AI detects crop, organ & disease automatically.',
+    morphologyTitle: 'Pathological Morphology & Lesion Analysis',
+    economicThresholdTitle: 'Economic Threshold Level (ETL)',
+    commercialBrandsTitle: 'Popular Commercial Brands in Bangladesh',
+    optionalHintsToggle: 'Optional Manual Hints (Crop or Symptoms)',
+    optionalHintsDesc: 'Optional: AI automatically identifies the crop and affected organ from the photo.',
+    visionEngineHud: 'Plantix Vision Engine Active · Align Leaf',
+  },
+};
+
 export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
   t,
   lang,
@@ -86,11 +122,14 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
   const [affectedPart, setAffectedPart] = useState<AffectedPartKey>('leaf');
   const [growthStage, setGrowthStage] = useState<GrowthStageKey>('vegetative');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [showOptionalHints, setShowOptionalHints] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [processingQueueId, setProcessingQueueId] = useState<string | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [queueNotice, setQueueNotice] = useState<string | null>(null);
   const [activeResult, setActiveResult] = useState<DiseaseDiagnosis | null>(null);
+
+  const extraCopy = SCANNER_EXTRA_COPY[lang] || SCANNER_EXTRA_COPY.bn;
 
   const liveSprayAdvice = useMemo(
     () => evaluateLivePesticideSprayAdvisory(weather, lang),
@@ -473,13 +512,16 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
         diseaseStage: data.diseaseStage || '',
         spreadRisk: data.spreadRisk,
         confidence: Number(data.confidence) || 82,
-        affectedPart: t.scanner.affectedParts[affectedPart],
+        affectedPart: data.affectedPart || t.scanner.affectedParts[affectedPart],
         growthStage: t.scanner.growthStages[growthStage],
+        morphologyAnalysis: data.morphologyAnalysis || undefined,
+        economicThreshold: data.economicThreshold || undefined,
         rootCause: data.rootCause || '',
         immediateAction: data.immediateAction || '',
         symptoms: Array.isArray(data.symptoms) ? data.symptoms : [],
         organicTreatment: Array.isArray(data.organicTreatment) ? data.organicTreatment : [],
         chemicalTreatment: Array.isArray(data.chemicalTreatment) ? data.chemicalTreatment : [],
+        commercialBrands: Array.isArray(data.commercialBrands) ? data.commercialBrands : [],
         dosageAndSprayGuide: data.dosageAndSprayGuide || '',
         harvestWaitDays: data.harvestWaitDays || '',
         differentialDiagnosis: data.differentialDiagnosis || '',
@@ -513,10 +555,18 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
   const handleListenDiagnosis = (diag: DiseaseDiagnosis) => {
     const isHealthyResult = diag.pathogenType === 'healthy' || diag.severity === 'healthy';
     const isUnclearResult = diag.pathogenType === 'unclear';
+    const brandText =
+      Array.isArray(diag.commercialBrands) && diag.commercialBrands.length > 0
+        ? `বাজারে প্রচলিত অনুমোদিত ব্র্যান্ড: ${diag.commercialBrands.join(', ')}।`
+        : '';
+    const etlText = diag.economicThreshold ? `ক্ষতিকর অর্থনৈতিক মাত্রা: ${diag.economicThreshold}।` : '';
     const parts = [
       `${diag.cropName} — ${diag.diseaseName}.`,
       diag.audioSummary,
+      diag.morphologyAnalysis ? `লক্ষণ বিশ্লেষণ: ${diag.morphologyAnalysis}` : '',
+      etlText,
       diag.immediateAction ? `${t.scanner.urgentActionTitle}: ${diag.immediateAction}` : '',
+      brandText,
       !isHealthyResult && !isUnclearResult ? liveSprayAdvice.audioSummary[lang] : '',
       !isUnclearResult && diag.dosageAndSprayGuide
         ? `${t.scanner.dosageGuideTitle}: ${diag.dosageAndSprayGuide}`
@@ -585,8 +635,23 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
                     onCanPlay={() => setCameraReady(true)}
                     className="h-full w-full object-cover"
                   />
-                  {/* Framing reticles for sharper leaf capture */}
-                  <div className="pointer-events-none absolute inset-4 rounded-lg border border-dashed border-emerald-300/60" />
+                  {/* Plantix-Style 4-Corner Viewfinder Reticle & Animated Scan Beam */}
+                  <div className="pointer-events-none absolute inset-4 rounded-lg">
+                    {/* 4 corner brackets */}
+                    <div className="absolute top-0 left-0 h-6 w-6 border-t-2 border-l-2 border-emerald-400 rounded-tl-sm shadow-[0_0_8px_#34D399]" />
+                    <div className="absolute top-0 right-0 h-6 w-6 border-t-2 border-r-2 border-emerald-400 rounded-tr-sm shadow-[0_0_8px_#34D399]" />
+                    <div className="absolute bottom-0 left-0 h-6 w-6 border-b-2 border-l-2 border-emerald-400 rounded-bl-sm shadow-[0_0_8px_#34D399]" />
+                    <div className="absolute bottom-0 right-0 h-6 w-6 border-b-2 border-r-2 border-emerald-400 rounded-br-sm shadow-[0_0_8px_#34D399]" />
+                    {/* Animated horizontal laser scanning beam */}
+                    <div className="absolute inset-x-0 top-1/2 h-0.5 bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_10px_#10B981] animate-pulse" />
+                  </div>
+                  {/* Live HUD Badge */}
+                  <div className="pointer-events-none absolute bottom-3 inset-x-3 flex justify-center">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-950/80 px-3 py-1 text-[11px] font-semibold text-emerald-300 backdrop-blur-sm border border-emerald-500/30">
+                      <Sparkles className="h-3 w-3 text-emerald-400 animate-spin" />
+                      {extraCopy.visionEngineHud}
+                    </span>
+                  </div>
                   {!cameraReady && (
                     <div className="absolute inset-0 flex items-center justify-center bg-stone-950/70 text-xs font-medium text-white">
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -623,6 +688,12 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
             {cameraError && (
               <p className="mt-3 text-xs font-medium text-amber-800">{cameraError}</p>
             )}
+
+            {/* Plantix Auto-Detect Banner */}
+            <div className="mt-3 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-xs text-emerald-950 font-medium">
+              <Sparkles className="h-4 w-4 shrink-0 text-[#2E7D32] mt-0.5" />
+              <span className="leading-snug">{extraCopy.autoDetectBanner}</span>
+            </div>
 
             <div className="mt-4 flex flex-wrap gap-2.5">
               {!cameraActive ? (
@@ -681,81 +752,106 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
               </button>
             </div>
 
-            <div className="mt-5 space-y-4 border-t border-stone-200 pt-4">
-              <div>
-                <label htmlFor="crop-hint-input" className="block text-xs font-semibold text-stone-700">
-                  {t.scanner.cropHintLabel}
-                </label>
-                <input
-                  id="crop-hint-input"
-                  type="text"
-                  value={cropHint}
-                  onChange={(e) => setCropHint(e.target.value)}
-                  placeholder={t.scanner.cropHintPlaceholder}
-                  className="mt-1.5 w-full min-h-[42px] rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-emerald-800 focus:outline-none"
-                />
-              </div>
+            {/* Optional Manual Filters / Hints Toggle */}
+            <div className="mt-4 border-t border-stone-200 pt-3">
+              <button
+                type="button"
+                onClick={() => setShowOptionalHints((prev) => !prev)}
+                className="flex w-full items-center justify-between rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-100"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Tag className="h-3.5 w-3.5 text-stone-500" />
+                  {extraCopy.optionalHintsToggle}
+                </span>
+                {showOptionalHints ? (
+                  <ChevronUp className="h-4 w-4 text-stone-500" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 text-stone-500" />
+                )}
+              </button>
+              <p className="mt-1 px-1 text-[11px] text-stone-500">
+                {extraCopy.optionalHintsDesc}
+              </p>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="affected-part-select" className="block text-xs font-semibold text-stone-700">
-                    {t.scanner.affectedPartLabel}
-                  </label>
-                  <select
-                    id="affected-part-select"
-                    value={affectedPart}
-                    onChange={(e) => setAffectedPart(e.target.value as AffectedPartKey)}
-                    className="mt-1 min-h-[42px] w-full rounded-lg border border-stone-300 bg-white px-2.5 text-sm text-stone-900 focus:border-emerald-800 focus:outline-none"
-                  >
-                    {(['leaf', 'stem', 'fruit', 'root'] as const).map((part) => (
-                      <option key={part} value={part}>
-                        {t.scanner.affectedParts[part]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              {showOptionalHints && (
+                <div className="mt-3 space-y-3.5 rounded-lg border border-stone-200 bg-stone-50/70 p-3">
+                  <div>
+                    <label htmlFor="crop-hint-input" className="block text-xs font-semibold text-stone-700">
+                      {t.scanner.cropHintLabel}
+                    </label>
+                    <input
+                      id="crop-hint-input"
+                      type="text"
+                      value={cropHint}
+                      onChange={(e) => setCropHint(e.target.value)}
+                      placeholder={t.scanner.cropHintPlaceholder}
+                      className="mt-1.5 w-full min-h-[40px] rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm text-stone-900 focus:border-emerald-800 focus:outline-none"
+                    />
+                  </div>
 
-                <div>
-                  <label htmlFor="growth-stage-select" className="block text-xs font-semibold text-stone-700">
-                    {t.scanner.growthStageLabel}
-                  </label>
-                  <select
-                    id="growth-stage-select"
-                    value={growthStage}
-                    onChange={(e) => setGrowthStage(e.target.value as GrowthStageKey)}
-                    className="mt-1 min-h-[42px] w-full rounded-lg border border-stone-300 bg-white px-2.5 text-sm text-stone-900 focus:border-emerald-800 focus:outline-none"
-                  >
-                    {(['seedling', 'vegetative', 'flowering', 'mature'] as const).map((stage) => (
-                      <option key={stage} value={stage}>
-                        {t.scanner.growthStages[stage]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <p className="text-xs font-semibold text-stone-700">{t.scanner.symptomTagsLabel}</p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {t.scanner.symptomTags.map((tag) => {
-                    const active = selectedTags.includes(tag);
-                    return (
-                      <button
-                        key={tag}
-                        type="button"
-                        onClick={() => toggleSymptomTag(tag)}
-                        className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
-                          active
-                            ? 'border-[#2E7D32] bg-[#2E7D32] text-white'
-                            : 'border-zinc-300 bg-[#F4F5F2] text-zinc-700 hover:bg-zinc-200/70'
-                        }`}
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="affected-part-select" className="block text-xs font-semibold text-stone-700">
+                        {t.scanner.affectedPartLabel}
+                      </label>
+                      <select
+                        id="affected-part-select"
+                        value={affectedPart}
+                        onChange={(e) => setAffectedPart(e.target.value as AffectedPartKey)}
+                        className="mt-1 min-h-[40px] w-full rounded-lg border border-stone-300 bg-white px-2.5 text-sm text-stone-900 focus:border-emerald-800 focus:outline-none"
                       >
-                        {tag}
-                      </button>
-                    );
-                  })}
+                        {(['leaf', 'stem', 'fruit', 'root'] as const).map((part) => (
+                          <option key={part} value={part}>
+                            {t.scanner.affectedParts[part]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label htmlFor="growth-stage-select" className="block text-xs font-semibold text-stone-700">
+                        {t.scanner.growthStageLabel}
+                      </label>
+                      <select
+                        id="growth-stage-select"
+                        value={growthStage}
+                        onChange={(e) => setGrowthStage(e.target.value as GrowthStageKey)}
+                        className="mt-1 min-h-[40px] w-full rounded-lg border border-stone-300 bg-white px-2.5 text-sm text-stone-900 focus:border-emerald-800 focus:outline-none"
+                      >
+                        {(['seedling', 'vegetative', 'flowering', 'mature'] as const).map((stage) => (
+                          <option key={stage} value={stage}>
+                            {t.scanner.growthStages[stage]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-semibold text-stone-700">{t.scanner.symptomTagsLabel}</p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {t.scanner.symptomTags.map((tag) => {
+                        const active = selectedTags.includes(tag);
+                        return (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => toggleSymptomTag(tag)}
+                            className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                              active
+                                ? 'border-[#2E7D32] bg-[#2E7D32] text-white'
+                                : 'border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100'
+                            }`}
+                          >
+                            {tag}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )}
+            </div>
 
               <div className="space-y-2.5">
                 <button
@@ -827,7 +923,6 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
                 </div>
               )}
             </div>
-          </div>
 
           {/* Right Column: Detailed Diagnosis Report + Offline Scan Queue + Saved History */}
           <div className="flex flex-col gap-6 lg:col-span-7">
@@ -896,6 +991,18 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
                   </button>
                 </div>
 
+                {activeResult.morphologyAnalysis && (
+                  <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50/80 p-3.5">
+                    <div className="flex items-center gap-2 text-xs font-bold text-emerald-950">
+                      <Microscope className="h-4 w-4 shrink-0 text-emerald-700" />
+                      <span>{extraCopy.morphologyTitle}</span>
+                    </div>
+                    <p className="mt-1 text-sm leading-relaxed text-emerald-950">
+                      {activeResult.morphologyAnalysis}
+                    </p>
+                  </div>
+                )}
+
                 {activeResult.immediateAction && (
                   <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50/90 p-3.5">
                     <div className="flex items-center gap-2 text-xs font-bold text-amber-950">
@@ -904,6 +1011,18 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
                     </div>
                     <p className="mt-1 text-sm leading-relaxed text-amber-950">
                       {activeResult.immediateAction}
+                    </p>
+                  </div>
+                )}
+
+                {activeResult.economicThreshold && (
+                  <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50/70 p-3.5">
+                    <div className="flex items-center gap-2 text-xs font-bold text-amber-950">
+                      <Scale className="h-4 w-4 shrink-0 text-amber-800" />
+                      <span>{extraCopy.economicThresholdTitle}</span>
+                    </div>
+                    <p className="mt-1 text-sm leading-relaxed text-amber-950">
+                      {activeResult.economicThreshold}
                     </p>
                   </div>
                 )}
@@ -1035,6 +1154,32 @@ export const DiseaseScannerSection: React.FC<DiseaseScannerSectionProps> = ({
                             </li>
                           ))}
                         </ul>
+
+                        {activeResult.commercialBrands && activeResult.commercialBrands.length > 0 && (
+                          <div className="mt-3 rounded-lg border border-sky-200 bg-sky-50/50 p-3">
+                            <div className="flex items-center gap-1.5 text-xs font-bold text-sky-950">
+                              <ShoppingBag className="h-4 w-4 shrink-0 text-sky-700" />
+                              <span>{extraCopy.commercialBrandsTitle}</span>
+                            </div>
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {activeResult.commercialBrands.map((brand, bIdx) => (
+                                <span
+                                  key={bIdx}
+                                  className="inline-flex items-center rounded-md border border-sky-300 bg-white px-2.5 py-1 text-xs font-semibold text-sky-950 shadow-xs"
+                                >
+                                  {brand}
+                                </span>
+                              ))}
+                            </div>
+                            <p className="mt-1.5 text-[11px] text-stone-600">
+                              {lang === 'bn'
+                                ? 'কীটনাশকের দোকানে এই বাণিজ্যিক ব্র্যান্ডের নাম বললে সহজেই আসল ওষুধ পাওয়া যাবে।'
+                                : lang === 'hi'
+                                ? 'दुकान पर यह ब्रांड नाम बताकर असली दवा प्राप्त करें।'
+                                : 'Ask for these registered trade brand names at local agro-chemical dealers.'}
+                            </p>
+                          </div>
+                        )}
 
                         {activeResult.dosageAndSprayGuide && (
                           <div className="mt-3 border-t border-sky-200/80 pt-2.5">

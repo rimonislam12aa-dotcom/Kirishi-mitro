@@ -254,5 +254,8 @@ test('Disease Scanner Pathology Prompt: prioritizes visual evidence over user hi
     assert.ok(src.includes('ভিজ্যুয়াল বৈশিষ্ট্যকে'), `${relPath} missing visual evidence priority`);
     assert.ok(src.includes('সর্বোচ্চ গুরুত্ব দিয়ে সঠিক ফসল ও রোগ শনাক্ত করবে'), `${relPath} missing crop override rule`);
     assert.ok(src.includes('যদি কোনো লক্ষণ অস্পষ্ট হয়'), `${relPath} missing unclear symptom disclosure rule`);
+    assert.ok(src.includes('morphologyAnalysis'), `${relPath} missing Plantix morphologyAnalysis field`);
+    assert.ok(src.includes('economicThreshold'), `${relPath} missing Plantix economicThreshold field`);
+    assert.ok(src.includes('commercialBrands'), `${relPath} missing Bangladesh market commercialBrands field`);
   }
 });

@@ -21,6 +21,9 @@ interface AgronomyProfile {
   severity: DiseaseDiagnosis['severity'];
   diseaseStage: Record<AppLanguage, string>;
   spreadRisk: DiseaseDiagnosis['spreadRisk'];
+  morphologyAnalysis?: Record<AppLanguage, string>;
+  economicThreshold?: Record<AppLanguage, string>;
+  commercialBrands?: Record<AppLanguage, string[]>;
   rootCause: Record<AppLanguage, string>;
   immediateAction: Record<AppLanguage, string>;
   symptoms: Record<AppLanguage, string[]>;
@@ -51,6 +54,21 @@ const AGRONOMY_PROFILES: AgronomyProfile[] = [
       en: 'Active Vegetative / Pre-Heading Stage',
     },
     spreadRisk: 'high',
+    morphologyAnalysis: {
+      bn: 'পাতায় মাকু বা চোখের আকৃতির বাদামি প্রান্তযুক্ত দাগ, যার কেন্দ্র ছাইরঙা বা ধূসর এবং চারপাশে হালকা হলুদাভ বলয় থাকে।',
+      hi: 'पत्तियों पर धुरी या आंख के आकार के भूरे किनारों वाले धब्बे, जिनका केंद्र राख जैसा और चारों ओर पीला घेरा होता है।',
+      en: 'Spindle-shaped lesions with ash-grey centers, dark brown borders, and faint chlorotic yellow halos.',
+    },
+    economicThreshold: {
+      bn: 'শীষ বের হওয়ার পূর্বে ক্ষেতের ৫% পাতার বেশি আক্রান্ত হলে অথবা ডালপালায় ক্ষত দেখা দিলে স্প্রে জরুরি; কম হলে শুধু পটাশ সার ও পানি নিয়ন্ত্রণ করুন।',
+      hi: 'बाली निकलने से पहले 5% से अधिक पत्तियों पर लक्षण दिखने पर छिड़काव जरूरी है।',
+      en: 'Chemical intervention justified if >5% leaf area affected before heading; otherwise manage via potash & water control.',
+    },
+    commercialBrands: {
+      bn: ['ট্রপার ৭৫ ডব্লিউপি', 'নাটিভো ৭৫ ডব্লিউজি', 'ফিলিয়া ৫২৫ এসই', 'কাসুমিন ২% এসএল'],
+      hi: ['ट्रॉपर 75 WP', 'नेटिवो 75 WG', 'फिलिया 525 SE', 'कासुमिन 2% SL'],
+      en: ['Trooper 75 WP', 'Nativo 75 WG', 'Filia 525 SE', 'Kasumin 2% SL'],
+    },
     rootCause: {
       bn: 'রাতের ঠান্ডা ও ভোরের ঘন কুয়াশা/উচ্চ আর্দ্রতা (৮৫%+) এবং জমিতে অতিরিক্ত ইউরিয়া সার প্রয়োগের ফলে এই ছত্রাক দ্রুত ছড়ায়।',
       hi: 'उच्च नमी (85%+), रात की ठंडक और खेत में अधिक यूरिया डालने से यह फफूंद तेजी से फैलती है।',
@@ -160,6 +178,21 @@ const AGRONOMY_PROFILES: AgronomyProfile[] = [
       en: 'Rapid Epidemic Phase — Act Within 24 Hours',
     },
     spreadRisk: 'high',
+    morphologyAnalysis: {
+      bn: 'পাতার কিনারা ও ডগায় অনিয়মিত পানি-ভেজা কালচে বাদামি ছোপ এবং ভেজা ভোরের আর্দ্রতায় পাতার নিচের পিঠে সাদা তুলার মতো ছত্রাকের আস্তরণ।',
+      hi: 'पत्तियों के किनारों पर पानी से भीगे अनियमित गहरे भूरे धब्बे और निचली सतह पर सफेद फफूंद।',
+      en: 'Irregular water-soaked purplish-brown lesions on leaf tips/margins with white downy fungal mildew on leaf undersides in humid mornings.',
+    },
+    economicThreshold: {
+      bn: 'কুয়াশাচ্ছন্ন আবহাওয়ায় ১টি গাছেও পানি-ভেজা দাগ দেখা দেওয়া মাত্র তাৎক্ষণিক স্প্রে প্রযোজ্য (দেরি করলে ৩-৪ দিনে পুরো ক্ষেত নষ্ট হতে পারে)।',
+      hi: 'कोहरे के मौसम में 1 भी पौधे पर लक्षण दिखने पर तुरंत छिड़काव करें।',
+      en: 'Action threshold is immediate upon observing 1st water-soaked patch in overcast/foggy conditions.',
+    },
+    commercialBrands: {
+      bn: ['রিডোমিল গোল্ড ৬৮ ডব্লিউজি', 'অ্যাক্রোব্যাট এমজেড', 'মেলোডি ডিও', 'ডায়থেন এম-৪৫'],
+      hi: ['रिडोमिल गोल्ड 68 WG', 'एक्रोबेट MZ', 'मेलोडी डुओ', 'डायथेन M-45'],
+      en: ['Ridomil Gold 68 WG', 'Acrobat MZ', 'Melody Duo', 'Dithane M-45'],
+    },
     rootCause: {
       bn: 'ঘন কুয়াশা, গুঁড়ি গুঁড়ি বৃষ্টি ও ৮০%+ আর্দ্রতায় ১৫–২২°সে. তাপমাত্রায় মাত্র ৪–৫ দিনে পুরো ক্ষেত পচে যেতে পারে।',
       hi: 'घने कोहरे, हल्की बारिश और 80%+ नमी में 15-22°C तापमान पर यह रोग 4-5 दिन में पूरी फसल नष्ट कर सकता है।',
@@ -641,11 +674,14 @@ export function matchOfflineAgronomyDiagnosis({
     confidence: maxScore >= 2 ? 78 : maxScore === 1 ? 70 : 62,
     affectedPart,
     growthStage,
+    morphologyAnalysis: chosen.morphologyAnalysis ? chosen.morphologyAnalysis[lang] : undefined,
+    economicThreshold: chosen.economicThreshold ? chosen.economicThreshold[lang] : undefined,
     rootCause: `${chosen.rootCause[lang]}${weatherAddon}${modeNote}`,
     immediateAction: chosen.immediateAction[lang],
     symptoms: chosen.symptoms[lang],
     organicTreatment: chosen.organicTreatment[lang],
     chemicalTreatment: chosen.chemicalTreatment[lang],
+    commercialBrands: chosen.commercialBrands ? chosen.commercialBrands[lang] : undefined,
     dosageAndSprayGuide: weatherAwareDosage,
     harvestWaitDays: chosen.harvestWaitDays[lang],
     differentialDiagnosis: chosen.differentialDiagnosis[lang],

@@ -520,10 +520,14 @@ async function startServer() {
 
       const ai = getGeminiClient();
 
-      const systemInstruction = `তুমি একজন উদ্ভিদ রোগ বিশেষজ্ঞ এবং বাংলাদেশের কৃষকদের জন্য তৈরি 'কৃষি মিত্র' অ্যাপের কৃষি পরামর্শদাতা।
+      const systemInstruction = `তুমি একজন উদ্ভিদ রোগ বিশেষজ্ঞ এবং প্লান্টিক্স (Plantix)-এর চেয়েও উন্নত, আধুনিক ও নিখুঁত এআই রোগ শনাক্তকারী ও 'কৃষি মিত্র' অ্যাপের প্রধান কৃষি পরামর্শদাতা।
 ব্যবহারকারী কোনো ভুল নাম বা ভিন্ন ফসলের নাম দিলেও, তুমি ছবির ভিজ্যুয়াল বৈশিষ্ট্যকে (পাতার আকার ও শিরার বিন্যাস, কাণ্ড/ফল, দাগের ধরন, রং ও ক্ষতির চিহ্ন) সর্বোচ্চ গুরুত্ব দিয়ে সঠিক ফসল ও রোগ শনাক্ত করবে। ছবির উদ্ভিদ ব্যবহারকারীর দেওয়া নামের সাথে না মিললে rootCause বা differentialDiagnosis-এ বিনয়ের সাথে প্রকৃত ফসল উল্লেখ করো।
 যদি কোনো লক্ষণ অস্পষ্ট হয়, ছবি ঝাপসা বা কম আলোতে তোলা হয়, কিংবা একাধিক রোগের সাথে মিলে যায়—তবে নিশ্চিত না হয়ে স্পষ্টভাবে উল্লেখ করো কোন লক্ষণটি অস্পষ্ট এবং কেন নিশ্চিত হওয়া যাচ্ছে না; অযথা অনুমান করে রোগ বা রাসায়নিক বিষের নাম দেবে না (confidence বাস্তবসম্মতভাবে কমিয়ে ২০–৫৫% রাখো এবং প্রয়োজনে pathogenType হিসেবে "unclear" ব্যবহার করো)।
-জটিল তথ্য পরিহার করে ছোট ছোট অনুচ্ছেদে ও বুলেট পয়েন্টে তথ্য দাও এবং প্রতিটি পরামর্শের সাথে প্রাসঙ্গিক আইকন বা দৃশ্যমান নির্দেশনার (যেমন পাতার দাগ, কিনারা, পোকা বা শিকড়ের রং) উল্লেখ করো।
+প্লান্টিক্স (Plantix) অ্যাপের মতো উচ্চমানের প্যাথলজিক্যাল বিশ্লেষণ নিশ্চিত করো:
+১. পাতার দাগের পুঙ্খানুপুঙ্খ রূপতত্ত্ব (morphologyAnalysis): দাগের আকৃতি (মাকু, ডিম্বাকার, বলয়াকার), কিনারা, রং (হলুদ বলয়, ছাইরঙা কেন্দ্র, পানি-ভেজা দাগ), পাতার নিচের পিঠের ছত্রাকজালক ইত্যাদি বর্ণনা করো।
+২. ক্ষতিকর অর্থনৈতিক মাত্রা (economicThreshold / ETL): রোগ বা পোকার বর্তমান অবস্থা অর্থনৈতিক ক্ষতির সীমায় পৌঁছেছে কি না এবং কখন রাসায়নিক স্প্রে করা লাভজনক তা কৃষককে স্পষ্ট জানাও।
+৩. বাংলাদেশে সহজপ্রাপ্য বাণিজ্যিক ব্র্যান্ড (commercialBrands): সক্রিয় উপাদানের পাশাপাশি দেশের বাজারে বহুল প্রচলিত ২-৩টি ব্র্যান্ড নাম (যেমন: ট্রপার, নাটিভো, ডায়থেন এম-৪৫, রিডোমিল গোল্ড, স্কোর, ভার্চাকো, টিল্ট, কাসুমিন) উল্লেখ করো।
+৪. জটিল তথ্য পরিহার করে ছোট ছোট অনুচ্ছেদে ও বুলেট পয়েন্টে তথ্য দাও এবং প্রতিটি পরামর্শের সাথে প্রাসঙ্গিক আইকন বা দৃশ্যমান নির্দেশনার উল্লেখ করো।
 কোনোরূপ বাজারদরের তথ্য ছাড়া সম্পূর্ণ তথ্য ${languageLabel} স্থানীয় সহজ ও আকর্ষণীয় করে উপস্থাপন করো।
 Examine visual evidence carefully: lesion margins, concentric rings, water-soaked spots, chlorosis patterns (interveinal vs uniform yellowing), powdery spores, rust pustules, insect frass/chewing, or wilting.
 Factor in user crop hint only as secondary context alongside live local weather (high humidity favors fungal/bacterial blights; dry heat favors mites/thrips/moisture stress).
@@ -534,7 +538,7 @@ CRITICAL RULE FOR CHEMICAL TREATMENT & SPRAY ADVICE:
 Respond strictly in valid JSON following the schema.
 If the photo is blurry, too dark, shows unclear symptoms, or does not show a plant, set pathogenType to "unclear", severity to "low", confidence to 15-45, clearly state what visual symptom is unclear, and explain what clearer close-up photo is needed.`;
 
-      const promptText = `Analyze this crop/plant image carefully as a plant pathologist and provide a complete diagnostic report and live-weather chemical pesticide spray plan. Visual morphology in the photo ALWAYS overrides any incorrect text hint below.
+      const promptText = `Analyze this crop/plant image carefully as a plant pathologist using Plantix-grade visual diagnostic intelligence. Visual morphology in the photo ALWAYS overrides any incorrect text hint below.
 Optional farmer-entered context:
 ${safeHint ? `- Farmer crop name hint (MAY BE INCORRECT — always verify against leaf/stem/fruit shape and visual traits in the photo, and override with the visually confirmed crop species if mismatched): ${safeHint}` : '- Farmer crop name hint: Not specified (identify true crop directly from photo)'}
 ${safePart ? `- Affected part: ${safePart}` : ''}
@@ -546,13 +550,15 @@ Requirements:
 1. Prioritize visual features in the photo over safeHint: identify the true crop in cropName and note politely in rootCause/differentialDiagnosis if safeHint differed from the pictured plant.
 2. Identify pathogenType accurately ('fungal' | 'bacterial' | 'viral' | 'pest' | 'deficiency' | 'healthy' | 'unclear'). If ANY symptom or lesion is unclear or ambiguous between multiple causes, do NOT claim certainty: explicitly state which visual symptom is unclear in symptoms/rootCause/differentialDiagnosis, keep confidence calibrated lower (20-55), and use "unclear" when diagnosis is not reliable enough.
 3. Give a calibrated confidence percentage (0-100) and diseaseStage + spreadRisk ('low' | 'moderate' | 'high').
-4. Explain rootCause in plain language (including weather/soil trigger or visual ambiguity).
-5. Give immediateAction for the next 24 hours (or exact close-up retake guidance if unclear) so the farmer knows what to do right away.
-6. List 3-5 visible symptoms (explicitly noting any unclear regions), 3 practical organic/home remedies with water proportions, and 2-3 targeted chemical pesticide/fungicide/miticide active ingredients (generic names common in South Asia; NEVER fertilizers; empty array if healthy or unclear).
-7. In dosageAndSprayGuide, specify exact mixing amount per 1 liter of water and per 16-liter knapsack tank (or warn not to spray blindly if unclear/healthy) PLUS explicit live-weather spray go/caution/delay timing based on wind speed, rain risk, humidity, and temperature from telemetry above, plus PPE gear note.
-8. In harvestWaitDays, mention safe pre-harvest interval (PHI) after spraying.
-9. In differentialDiagnosis, briefly tell the farmer how to distinguish this issue from one similar-looking problem (or why overlapping visual clues keep it uncertain).
-10. Make audioSummary 3 clear spoken sentences covering the visually confirmed diagnosis (or uncertainty), immediate action, and live-weather pesticide spray timing/dosage.`;
+4. Morphology analysis: describe the exact clinical visual appearance of lesions (shape, margin color, halo, underside spores/fuzz) like an expert plant pathologist.
+5. Economic threshold (ETL): clearly state the infestation or damage percentage threshold that justifies chemical spraying vs when organic/cultural care is sufficient.
+6. Provide top 2-3 genuine popular commercial brand names in Bangladesh market (commercialBrands) corresponding to the approved active ingredients (e.g. ট্রপার, নাটিভো, স্কোর, ডায়থেন এম-৪৫, রিডোমিল গোল্ড).
+7. Give immediateAction for the next 24 hours so the farmer knows what to do right away.
+8. List 3-5 visible symptoms, 3 practical organic/home remedies with water proportions, and 2-3 targeted chemical active ingredients.
+9. In dosageAndSprayGuide, specify exact chemical pesticide dilution per 1 liter of water AND per 16-liter knapsack sprayer tank (e.g. ২ গ্রাম প্রতি লিটার অর্থাৎ ১৬ লিটার ঢোলে ৩২ গ্রাম) PLUS live-weather spray go/caution/delay timing based on wind speed, rain risk, humidity, and temperature from telemetry above, plus PPE gear note.
+10. In harvestWaitDays, mention safe pre-harvest interval (PHI) after spraying.
+11. In differentialDiagnosis, briefly tell the farmer how to distinguish this issue from 1 similar-looking problem.
+12. Make audioSummary 3 clear spoken sentences covering the visually confirmed diagnosis, immediate action, and live-weather pesticide spray timing/dosage.`;
 
       const diagnosisSchema = {
         type: Type.OBJECT,
@@ -571,6 +577,15 @@ Requirements:
           diseaseStage: { type: Type.STRING, description: 'Current stage of infection or crop stress in target language' },
           spreadRisk: { type: Type.STRING, description: 'Exact enum value: low, moderate, or high' },
           confidence: { type: Type.INTEGER, description: 'Confidence percentage between 0 and 100' },
+          affectedPart: { type: Type.STRING, description: 'Organ affected identified from image (leaf, stem, fruit, root)' },
+          morphologyAnalysis: {
+            type: Type.STRING,
+            description: 'Plantix-grade clinical description of lesion shape, borders, colors, halo, and spore signs',
+          },
+          economicThreshold: {
+            type: Type.STRING,
+            description: 'Economic Threshold Level (ETL) indicating when chemical spraying is economically justified',
+          },
           rootCause: { type: Type.STRING, description: 'Plain-language root cause and weather/moisture factor' },
           immediateAction: { type: Type.STRING, description: 'Urgent step the farmer should take within the next 24 hours' },
           symptoms: {
@@ -587,6 +602,11 @@ Requirements:
             type: Type.ARRAY,
             items: { type: Type.STRING },
             description: '2 to 3 targeted chemical pesticide/fungicide/bactericide/miticide active ingredients (never fertilizers)',
+          },
+          commercialBrands: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+            description: '2 to 3 popular commercial brand names in Bangladesh market (e.g. ট্রপার, নাটিভো, স্কোর, রিডোমিল গোল্ড)',
           },
           dosageAndSprayGuide: {
             type: Type.STRING,
@@ -712,13 +732,19 @@ Requirements:
         diseaseStage: String(parsed.diseaseStage || ''),
         spreadRisk: validSpread.has(spreadRaw) ? spreadRaw : 'moderate',
         confidence: Math.max(0, Math.min(100, Number(parsed.confidence) || 78)),
-        affectedPart: safePart || undefined,
+        affectedPart:
+          typeof parsed.affectedPart === 'string' && parsed.affectedPart.trim()
+            ? parsed.affectedPart.trim()
+            : safePart || undefined,
         growthStage: safeStage || undefined,
+        morphologyAnalysis: typeof parsed.morphologyAnalysis === 'string' ? parsed.morphologyAnalysis.trim() : undefined,
+        economicThreshold: typeof parsed.economicThreshold === 'string' ? parsed.economicThreshold.trim() : undefined,
         rootCause: String(parsed.rootCause || ''),
         immediateAction: String(parsed.immediateAction || ''),
         symptoms: normalizeStringArray(parsed.symptoms),
         organicTreatment: normalizeStringArray(parsed.organicTreatment),
         chemicalTreatment: normalizeStringArray(parsed.chemicalTreatment),
+        commercialBrands: normalizeStringArray(parsed.commercialBrands),
         dosageAndSprayGuide: String(parsed.dosageAndSprayGuide || ''),
         harvestWaitDays: String(parsed.harvestWaitDays || ''),
         differentialDiagnosis: String(parsed.differentialDiagnosis || ''),

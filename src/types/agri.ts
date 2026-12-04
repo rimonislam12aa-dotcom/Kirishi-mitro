@@ -98,11 +98,14 @@ export interface DiseaseDiagnosis {
   confidence: number;
   affectedPart?: string;
   growthStage?: string;
+  morphologyAnalysis?: string;
+  economicThreshold?: string;
   rootCause?: string;
   immediateAction?: string;
   symptoms: string[];
   organicTreatment: string[];
   chemicalTreatment: string[];
+  commercialBrands?: string[];
   dosageAndSprayGuide?: string;
   harvestWaitDays?: string;
   differentialDiagnosis?: string;
