@@ -1948,63 +1948,27 @@ ${safeSummary ? `- নির্ধারিত BARC সারের হিসা
   const distPath = path.resolve(process.cwd(), 'dist');
   const indexHtmlPath = path.resolve(distPath, 'index.html');
   const hasDistBuild = fs.existsSync(indexHtmlPath);
-  const isCloudRun = Boolean(process.env.K_SERVICE || process.env.K_REVISION);
-  const isDevServer =
-    !isCloudRun &&
-    process.env.NODE_ENV !== 'production' &&
-    (process.env.NODE_ENV === 'development' || !hasDistBuild);
+  const isDevServer = process.env.NODE_ENV !== 'production';
 
   if (isDevServer) {
-    app.get('/@vite/client', (_req, res) => {
-      res.type('application/javascript').send(`
-const sheetsMap = new Map();
-export function updateStyle(id, content) {
-  let style = sheetsMap.get(id);
-  if (!style) {
-    style = document.createElement('style');
-    style.setAttribute('type', 'text/css');
-    style.setAttribute('data-vite-dev-id', id);
-    style.textContent = content;
-    document.head.appendChild(style);
-    sheetsMap.set(id, style);
-  } else if (style.textContent !== content) {
-    style.textContent = content;
-  }
-}
-export function removeStyle(id) {
-  const style = sheetsMap.get(id);
-  if (style) {
-    style.remove();
-    sheetsMap.delete(id);
-  }
-}
-export function createHotContext() {
-  return {
-    data: {},
-    accept() {},
-    acceptExports() {},
-    dispose() {},
-    prune() {},
-    invalidate() {},
-    decline() {},
-    on() {},
-    off() {},
-    send() {},
-  };
-}
-export function injectQuery(url) {
-  return url;
-}
-export class ErrorOverlay extends HTMLElement {}
-`);
-    });
-
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'spa',
     });
     app.use(vite.middlewares);
+    app.use('*', async (req, res, next) => {
+      const url = req.originalUrl;
+      if (url.startsWith('/api/')) return next();
+      try {
+        const rootHtmlPath = path.resolve(process.cwd(), 'index.html');
+        let template = fs.readFileSync(rootHtmlPath, 'utf-8');
+        template = await vite.transformIndexHtml(url, template);
+        res.status(200).set({ 'Content-Type': 'text/html' }).end(template);
+      } catch (e) {
+        next(e);
+      }
+    });
   } else {
     if (!hasDistBuild) {
       console.warn(`Warning: Production dist/index.html not found at ${indexHtmlPath}`);
@@ -2034,12 +1998,18 @@ export class ErrorOverlay extends HTMLElement {}
         res.status(404).end();
         return;
       }
-      if (!fs.existsSync(indexHtmlPath)) {
-        res.status(503).json({ error: 'Application bundle not built yet.' });
+      if (fs.existsSync(indexHtmlPath)) {
+        res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+        res.sendFile(indexHtmlPath);
         return;
       }
-      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
-      res.sendFile(indexHtmlPath);
+      const rootHtmlPath = path.resolve(process.cwd(), 'index.html');
+      if (fs.existsSync(rootHtmlPath)) {
+        res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+        res.sendFile(rootHtmlPath);
+        return;
+      }
+      res.status(404).end();
     });
   }
 
