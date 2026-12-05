@@ -14,12 +14,13 @@ import {
 import { AudioPlayerBar } from './components/AudioPlayerBar';
 import { BottomNavigationBar } from './components/BottomNavigationBar';
 import { CropSubPageShell } from './components/CropSubPageShell';
-import { DailyAgriNewsSection } from './components/DailyAgriNewsSection';
 import { FarmerGamificationCard } from './components/FarmerGamificationCard';
+import { FarmRiseCropDetailPage } from './components/FarmRiseCropDetailPage';
 import { Header } from './components/Header';
+import { HomeFarmRiseCropsSection } from './components/HomeFarmRiseCropsSection';
 import { HomeFeatureRoutesGrid } from './components/HomeFeatureRoutesGrid';
-import { HomeFertilizerScheduleSection } from './components/HomeFertilizerScheduleSection';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import type { FarmRiseCrop } from './catalog/farmriseCropsData';
 import { VoiceAssistantModal } from './components/VoiceAssistantModal';
 import { WeatherAlertSection } from './components/WeatherAlertSection';
 import { getTimeSlotFieldAdvisory } from './catalog/agroAdvisoryData';
@@ -323,6 +324,7 @@ const KrishiAppContent: React.FC = () => {
     }
   });
   const [cropViewMode, setCropViewMode] = useState<'directory' | 'crop-page'>('directory');
+  const [selectedFarmRiseCrop, setSelectedFarmRiseCrop] = useState<FarmRiseCrop | null>(null);
   const [completedStageKeys, setCompletedStageKeys] = useState<Record<string, boolean>>(() => {
     try {
       const raw = window.localStorage.getItem('krishi_mitra_completed_stages');
@@ -1347,6 +1349,7 @@ const KrishiAppContent: React.FC = () => {
 
   const handleOpenSubRoute = useCallback(
     (routeId: CropFeatureRouteId, fromParent?: AppPageTab) => {
+      setSelectedFarmRiseCrop(null);
       const resolvedParent = fromParent ?? (activeSubRoute ? entryParent : activePage);
       applyRouteState(
         {
@@ -1403,6 +1406,7 @@ const KrishiAppContent: React.FC = () => {
 
   const handleSelectPage = useCallback(
     (page: AppPageTab) => {
+      setSelectedFarmRiseCrop(null);
       applyRouteState(
         {
           parentPage: page,
@@ -2040,69 +2044,75 @@ const KrishiAppContent: React.FC = () => {
 
         {activePage === 'home' && !activeSubRoute && (
           <>
-            {/* ১. হোম পেজে ডেডিকেটেড অ্যাপ ইন্সটল ব্যানার (ইন্সটল করা থাকলে স্বয়ংক্রিয়ভাবে লুকায়) */}
-            <PWAInstallButton t={t} variant="banner" />
+            {selectedFarmRiseCrop ? (
+              <FarmRiseCropDetailPage
+                crop={selectedFarmRiseCrop}
+                weather={weather}
+                lang={lang}
+                onBack={() => {
+                  setSelectedFarmRiseCrop(null);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                onOpenScannerWithCrop={(_cropName) => {
+                  setSelectedFarmRiseCrop(null);
+                  handleOpenSubRoute('disease-scanner', 'home');
+                }}
+              />
+            ) : (
+              <>
+                {/* ১. হোম পেজে ডেডিকেটেড অ্যাপ ইন্সটল ব্যানার (ইন্সটল করা থাকলে স্বয়ংক্রিয়ভাবে লুকায়) */}
+                <PWAInstallButton t={t} variant="banner" />
 
-            {/* ২. একক লাইভ আবহাওয়া, ৫ দিনের পূর্বাভাস, জিপিএস ও পুশ নোটিফিকেশন কেন্দ্র */}
-            <WeatherAlertSection
-              t={t}
-              lang={lang}
-              weather={weather}
-              isLoading={isWeatherLoading}
-              pushEnabled={pushEnabled}
-              notificationLogs={notificationLogs}
-              onUpdateLocation={handleUpdateLocation}
-              onTogglePush={handleTogglePush}
-              onSendPushAlert={handleSendPushAlert}
-            />
+                {/* ২. একক লাইভ আবহাওয়া, ৫ দিনের পূর্বাভাস, জিপিএস ও পুশ নোটিফিকেশন কেন্দ্র */}
+                <WeatherAlertSection
+                  t={t}
+                  lang={lang}
+                  weather={weather}
+                  isLoading={isWeatherLoading}
+                  pushEnabled={pushEnabled}
+                  notificationLogs={notificationLogs}
+                  onUpdateLocation={handleUpdateLocation}
+                  onTogglePush={handleTogglePush}
+                  onSendPushAlert={handleSendPushAlert}
+                />
 
-            {/* ৩. গ্যামিফিকেশন অগ্রগতি বার (পয়েন্ট, পদবি ও ব্যাজ) */}
-            <FarmerGamificationCard
-              lang={lang}
-              snapshot={gamificationSnapshot}
-              variant="compact"
-              onOpenProfile={() => handleSelectPage('profile')}
-            />
+                {/* ৩. গ্যামিফিকেশন অগ্রগতি বার (পয়েন্ট, পদবি ও ব্যাজ) */}
+                <FarmerGamificationCard
+                  lang={lang}
+                  snapshot={gamificationSnapshot}
+                  variant="compact"
+                  onOpenProfile={() => handleSelectPage('profile')}
+                />
 
-            {/* ৪. ডিভাইসের জিপিএস ও স্থানীয় আবহাওয়া অনুযায়ী প্রতিটি ফসলের জৈব ও রাসায়নিক সার প্রয়োগ সময়সূচি ও পরিমাণ */}
-            <HomeFertilizerScheduleSection
-              lang={lang}
-              isOnline={isOnline}
-              weather={weather}
-              selectedCropId={activeCropId}
-              onSelectCropId={handleSelectActiveCrop}
-              plantingDate={activeCropSowDate}
-              onPlantingDateChange={handleChangeActiveSowDate}
-              defaultFarmArea={farmerProfile.farmArea}
-              defaultFarmUnit={farmerProfile.farmUnit}
-              onUpdateLocation={handleUpdateLocation}
-            />
+                {/* ৪. ফার্মরাইজ স্টাইলে ১০ ফসলের ছবি, ওষুধ, লাগানোর সময়সূচি ও লাইভ আবহাওয়া পরামর্শ হাব */}
+                <HomeFarmRiseCropsSection
+                  lang={lang}
+                  weather={weather}
+                  onSelectCrop={(crop) => {
+                    setSelectedFarmRiseCrop(crop);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  onOpenScannerWithCrop={(_cropName) => {
+                    handleOpenSubRoute('disease-scanner', 'home');
+                  }}
+                />
 
-            {/* ৫. হোম স্ক্রিনের ৫টি মূল কৃষি সেবা কার্ড: চাষ টিপস, ফসলের টিপস, রোগ স্ক্যান, ফলন বালাই রাডার ও মাঠ সহায়ক */}
-            <HomeFeatureRoutesGrid
-              lang={lang}
-              tipsCount={tips.length}
-              bookmarkedTipsCount={tips.filter((tip) => tip.bookmarked).length}
-              cropsCount={CROP_CALENDAR_DATA.length}
-              activeCrop={activeCropItem}
-              activeCropElapsedDays={activeCropElapsedDays}
-              diagnosesCount={diagnoses.length}
-              pendingScansCount={pendingScans.length}
-              districtName={weather?.location.districtName ?? DISTRICT_PRESETS[0].name[lang]}
-              yieldPredictionsCount={dbStats.yieldPredictionsCount}
-              onOpenSubRoute={(routeId) => handleOpenSubRoute(routeId, 'home')}
-            />
-
-            {/* ৫. প্রতিদিনের কৃষি খবর ও আপডেট */}
-            <DailyAgriNewsSection
-              lang={lang}
-              isOnline={isOnline}
-              weather={weather}
-              lastAutoUpdateAt={lastAutoUpdateAt}
-              isRefreshing={isAutoRefreshing}
-              onRefreshNews={runScheduledAutoSync}
-              onOpenCropFeature={(sectionId) => scrollToElementOnPage('crops', sectionId)}
-            />
+                {/* ৫. হোম স্ক্রিনের মূল কৃষি সেবা কার্ড: চাষ টিপস, ফসলের টিপস, রোগ স্ক্যান, ফলন বালাই রাডার ও মাঠ সহায়ক */}
+                <HomeFeatureRoutesGrid
+                  lang={lang}
+                  tipsCount={tips.length}
+                  bookmarkedTipsCount={tips.filter((tip) => tip.bookmarked).length}
+                  cropsCount={CROP_CALENDAR_DATA.length}
+                  activeCrop={activeCropItem}
+                  activeCropElapsedDays={activeCropElapsedDays}
+                  diagnosesCount={diagnoses.length}
+                  pendingScansCount={pendingScans.length}
+                  districtName={weather?.location.districtName ?? DISTRICT_PRESETS[0].name[lang]}
+                  yieldPredictionsCount={dbStats.yieldPredictionsCount}
+                  onOpenSubRoute={(routeId) => handleOpenSubRoute(routeId, 'home')}
+                />
+              </>
+            )}
           </>
         )}
 

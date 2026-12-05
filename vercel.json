@@ -83,7 +83,15 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!api/|_vercel/|assets/|sw\\.js|workbox-.*|manifest\\.webmanifest|favicon\\.ico|robots\\.txt|sitemap\\.xml|.*\\..*).*)",
+      "source": "/api/visitors/hit",
+      "destination": "/api/visitors/hit"
+    },
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/$1"
+    },
+    {
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ]
