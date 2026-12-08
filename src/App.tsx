@@ -18,7 +18,6 @@ import { FarmerGamificationCard } from './components/FarmerGamificationCard';
 import { FarmRiseCropDetailPage } from './components/FarmRiseCropDetailPage';
 import { Header } from './components/Header';
 import { HomeFarmRiseCropsSection } from './components/HomeFarmRiseCropsSection';
-import { HomeFeatureRoutesGrid } from './components/HomeFeatureRoutesGrid';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import type { FarmRiseCrop } from './catalog/farmriseCropsData';
 import { VoiceAssistantModal } from './components/VoiceAssistantModal';
@@ -2097,20 +2096,6 @@ const KrishiAppContent: React.FC = () => {
                   }}
                 />
 
-                {/* ৫. হোম স্ক্রিনের মূল কৃষি সেবা কার্ড: চাষ টিপস, ফসলের টিপস, রোগ স্ক্যান, ফলন বালাই রাডার ও মাঠ সহায়ক */}
-                <HomeFeatureRoutesGrid
-                  lang={lang}
-                  tipsCount={tips.length}
-                  bookmarkedTipsCount={tips.filter((tip) => tip.bookmarked).length}
-                  cropsCount={CROP_CALENDAR_DATA.length}
-                  activeCrop={activeCropItem}
-                  activeCropElapsedDays={activeCropElapsedDays}
-                  diagnosesCount={diagnoses.length}
-                  pendingScansCount={pendingScans.length}
-                  districtName={weather?.location.districtName ?? DISTRICT_PRESETS[0].name[lang]}
-                  yieldPredictionsCount={dbStats.yieldPredictionsCount}
-                  onOpenSubRoute={(routeId) => handleOpenSubRoute(routeId, 'home')}
-                />
               </>
             )}
           </>

@@ -1949,8 +1949,10 @@ ${safeSummary ? `- নির্ধারিত BARC সারের হিসা
   const indexHtmlPath = path.resolve(distPath, 'index.html');
   const hasDistBuild = fs.existsSync(indexHtmlPath);
   const isDevServer = process.env.NODE_ENV !== 'production';
-
   if (isDevServer) {
+    const publicDir = path.resolve(process.cwd(), 'public');
+    app.use(express.static(publicDir));
+
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true, hmr: false, ws: false },
@@ -1959,7 +1961,8 @@ ${safeSummary ? `- নির্ধারিত BARC সারের হিসা
     app.use(vite.middlewares);
     app.use('*', async (req, res, next) => {
       const url = req.originalUrl;
-      if (url.startsWith('/api/')) return next();
+      const pathname = req.path || '';
+      if (url.startsWith('/api/') || path.extname(pathname) || pathname.startsWith('/crops/')) return next();
       try {
         const rootHtmlPath = path.resolve(process.cwd(), 'index.html');
         let template = fs.readFileSync(rootHtmlPath, 'utf-8');
